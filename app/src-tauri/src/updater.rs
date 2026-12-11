@@ -208,9 +208,7 @@ struct Following(Mutex<Channel>);
 pub fn start(app: tauri::AppHandle) {
     app.manage(Found::default());
     app.manage(Following(Mutex::new(chosen(settings::load::<Kept>(FILE), built()))));
-    if let Err(e) = app.plugin(tauri_plugin_updater::Builder::new().build()) {
-        eprintln!("updates: the updater didn't start: {e}");
-    }
+    // The upstream updater would replace this workshop distribution with the standalone app.
 }
 
 fn following(app: &tauri::AppHandle) -> Channel {

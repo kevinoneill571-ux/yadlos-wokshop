@@ -75,6 +75,7 @@ jobs:
   # Its own job rather than a step, so it fails in fifteen seconds instead of
   # twenty minutes into a build.
   guard:
+    if: github.repository == 'openflowfm/visuals'
     runs-on: ubuntu-24.04
     outputs:
       kind: ${{ steps.plan.outputs.kind }}

@@ -1,0 +1,71 @@
+import argparse
+from pathlib import Path
+from base64 import b64encode
+from html.parser import HTMLParser
+import json
+
+workshop = Path(__file__).resolve().parent
+root = workshop.parent
+options = argparse.ArgumentParser(description='Render the workshop webview.')
+options.add_argument('--check-fixtures', action='store_true')
+args = options.parse_args()
+fragment = (workshop / 'band-room.fragment.html').read_text()
+assets = {
+    'PHOTO_ASSET': ('image/jpeg','rehearsal.jpg'),
+    'BOARD_AUDIO_ASSET': ('audio/wav','board-preview.wav'),
+    'ROOM_AUDIO_ASSET': ('audio/wav','room-preview.wav')
+}
+
+class Tags(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.tags = []
+    def handle_starttag(self,tag,attrs):
+        self.tags.append([tag,dict(attrs)])
+
+if args.check_fixtures:
+    directory = root / 'dist-workshop' / 'checks'
+    directory.mkdir(parents=True,exist_ok=True)
+    parser = Tags()
+    parser.feed(fragment)
+    (directory / 'band-room-tags.json').write_text(json.dumps(parser.tags))
+    (directory / 'band-room.js').write_text(fragment.split('<script>',1)[1].split('</script>',1)[0])
+
+for key,(mime,name) in assets.items():
+    fragment = fragment.replace(key,'data:' + mime + ';base64,' + b64encode((workshop/'samples'/name).read_bytes()).decode())
+
+desktop = root / 'app' / 'public' / 'band-room.html'
+desktop.parent.mkdir(parents=True,exist_ok=True)
+desktop.write_text('''<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yadlo's Wokshop</title>
+<style>
+:root{color-scheme:dark;background:#181416}
+body{margin:0;padding:14px;box-sizing:border-box}
+#band-room{max-width:1320px;margin:0 auto}
+#band-room i[data-lucide] {font-style:normal}
+#band-room [data-lucide="audio-lines"]::before {content:"▥"}
+#band-room [data-lucide="play"]::before {content:"▶"}
+#band-room [data-lucide="pause"]::before {content:"Ⅱ";font-weight:800}
+#band-room [data-lucide="chevron-left"]::before {content:"‹"}
+#band-room [data-lucide="chevron-right"]::before {content:"›"}
+#band-room [data-lucide="arrow-left"]::before {content:"←"}
+#band-room [data-lucide="arrow-right"]::before {content:"→"}
+#band-room [data-lucide="trash-2"]::before {content:"×"}
+#band-room [data-lucide="scissors"]::before {content:"✂"}
+#band-room [data-lucide="sparkles"]::before {content:"✧"}
+#band-room [data-lucide="upload"]::before {content:"↑"}
+#band-room [data-lucide="arrow-up-right"]::before {content:"↗"}
+#band-room [data-lucide="volume-2"]::before {content:"♪"}
+#band-room [data-lucide="volume-x"]::before {content:"×"}
+</style>
+<script src="./bandroom-native.js"></script>
+</head>
+<body>
+''' + fragment + '''
+</body>
+</html>
+''')

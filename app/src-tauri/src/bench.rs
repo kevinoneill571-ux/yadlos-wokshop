@@ -55,6 +55,9 @@ pub enum Cmd {
     /// The surface's size in physical pixels; 0×0 when the bench is hidden.
     Resize(u32, u32),
     SampleRate(f32),
+    WorkshopAudioMode(bool),
+    WorkshopAudio(Box<crate::bandroom::ClipAudio>, Sender<()>),
+    WorkshopSnapshot(Sender<Option<Picture>>),
     /// Present to the output too (a surface, its size in pixels, and the size
     /// presets draw at for it), or stop (`None`). Replies once the old output
     /// surface is let go, so its window can close.
@@ -363,6 +366,9 @@ pub fn start(instance: wgpu::Instance, surface: wgpu::Surface<'static>, size: (u
         bench_shown: true,
         logged: now,
         audio: Audio::default(),
+        listening_rate: 44_100.0,
+        workshop_active: false,
+        workshop_audio: None,
         last: now,
         due: now,
         refresh: Duration::ZERO,
@@ -419,6 +425,9 @@ struct Loop {
     /// When the log line was last written.
     logged: Instant,
     audio: Audio,
+    listening_rate: f32,
+    workshop_active: bool,
+    workshop_audio: Option<Box<crate::bandroom::ClipAudio>>,
     /// When the last refresh was drawn.
     last: Instant,
     /// When the levels are next heard while frozen.
@@ -714,7 +723,31 @@ impl Loop {
                 };
                 let _ = reply.send(size.filter(|_| self.loaded).and_then(|size| snapshot(&mut self.renderer, size)));
             }
-            Cmd::SampleRate(rate) => self.audio.set_sample_rate(rate),
+            Cmd::SampleRate(rate) => {
+                self.listening_rate = rate;
+                if !self.workshop_active {
+                    self.audio.set_sample_rate(rate);
+                }
+            }
+            Cmd::WorkshopAudioMode(active) => {
+                if self.workshop_active != active {
+                    self.workshop_active = active;
+                    self.workshop_audio = None;
+                    self.audio = Audio::new(self.listening_rate);
+                }
+            }
+            Cmd::WorkshopAudio(packet, reply) => {
+                if self.workshop_active {
+                    if self.workshop_audio.as_ref().is_none_or(|previous| previous.rate != packet.rate) {
+                        self.audio.set_sample_rate(packet.rate);
+                    }
+                    self.workshop_audio = Some(packet);
+                }
+                let _ = reply.send(());
+            }
+            Cmd::WorkshopSnapshot(reply) => {
+                let _ = reply.send(if self.loaded { snapshot(&mut self.renderer, (640, 360)) } else { None });
+            }
             Cmd::Quality(quality) => self.renderer.set_quality(quality),
             Cmd::Leaving(on) => self.leaving.set(on, Instant::now()),
             Cmd::Set(owner, key, value, reply) => {
@@ -812,7 +845,16 @@ impl Loop {
             } else {
                 (l, r)
             };
-            self.audio.update(&l, &r);
+            if self.workshop_active {
+                if let Some(packet) = self.workshop_audio.as_ref().filter(|packet| now.saturating_duration_since(packet.received) <= crate::bandroom::AUDIO_LEASE) {
+                    let scaled = packet.samples.map(|sample| sample * gain);
+                    self.audio.update(&scaled, &scaled);
+                } else {
+                    self.audio.update(&[], &[]);
+                }
+            } else {
+                self.audio.update(&l, &r);
+            }
         }
         self.renderer.set_trails(echo);
         let heard = self.renderer.clock.frame;

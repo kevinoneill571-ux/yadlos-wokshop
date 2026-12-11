@@ -5,6 +5,7 @@
 mod access;
 mod actions;
 mod audio;
+mod bandroom;
 mod bench;
 #[cfg(feature = "dev-bridge")]
 mod bridge;
@@ -34,12 +35,23 @@ mod testsound;
 mod tune;
 mod updater;
 mod userlib;
+mod workshop_media;
 
 /// The page's commands: the player's, then `lab`'s (the editor's, from
 /// [`editor`]) as given.
 macro_rules! commands {
     ($($lab:ident),* $(,)?) => {
         tauri::generate_handler![
+            bandroom::bandroom_open_controls,
+            bandroom::bandroom_audio_mode,
+            bandroom::bandroom_audio,
+            bandroom::bandroom_frame,
+            workshop_media::bandroom_pick_recordings,
+            workshop_media::bandroom_merge,
+            workshop_media::bandroom_overlay_begin,
+            workshop_media::bandroom_overlay_append,
+            workshop_media::bandroom_overlay_cancel,
+            workshop_media::bandroom_overlay_finish,
             camera::camera_begin,
             camera::camera_submit,
             camera::camera_end,
@@ -177,6 +189,7 @@ fn main() {
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
     let mut app = builder
         .manage(App { bench: Mutex::new(None), ring: listen::ring(), listening: Mutex::new(None), audio: Default::default(), library, seed: AtomicU64::new(1) })
+        .manage(workshop_media::MediaStore::default())
         .manage(deck)
         .manage(userlib::Store::open(userlib::default_file()))
         .register_asynchronous_uri_scheme_protocol(catalog::SCHEME, |ctx, request, responder| {
@@ -238,6 +251,10 @@ fn main() {
             // `npm run dev`: the page in a browser, over a local bridge (`VISUALS_BRIDGE`).
             #[cfg(feature = "dev-bridge")]
             bridge::start(app.handle())?;
+            #[cfg(target_os = "macos")]
+            if !headless {
+                bandroom::create(app.handle())?;
+            }
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -257,9 +274,13 @@ fn main() {
                 let _ = w.hide();
             }
         }
+        tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == bandroom::LABEL => {
+            app.state::<App>().send(bench::Cmd::WorkshopAudioMode(false));
+            app.state::<workshop_media::MediaStore>().close_overlay();
+        }
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Reopen { .. } => {
-            if let Some(w) = app.get_webview_window("main") {
+            if let Some(w) = app.get_webview_window(bandroom::LABEL).or_else(|| app.get_webview_window("main")) {
                 let _ = w.show();
                 let _ = w.set_focus();
             }

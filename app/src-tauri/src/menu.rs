@@ -4,7 +4,7 @@
 //! five custom items emit an event to the page.
 
 use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::{App, Emitter, Runtime};
+use tauri::{App, Emitter, Manager, Runtime};
 
 /// Settings…, in the standard spot after About, with macOS's own ⌘, : its id
 /// and the event it emits (the page opens its Settings sheet), its text, its key.
@@ -26,17 +26,16 @@ pub fn event_for(id: &str) -> Option<&'static str> {
 pub fn install<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
     let h = app.handle();
     let settings = MenuItem::with_id(h, SETTINGS.0, SETTINGS.1, true, Some(SETTINGS.2))?;
-    let [updates, welcome, warning, credits] = ITEMS.map(|(id, text)| MenuItem::with_id(h, id, text, true, None::<&str>));
+    let [_updates, welcome, warning, credits] = ITEMS.map(|(id, text)| MenuItem::with_id(h, id, text, true, None::<&str>));
     let app_menu = Submenu::with_items(
         h,
-        "visual[flow]",
+        crate::bandroom::NAME,
         true,
         &[
             &PredefinedMenuItem::about(h, None, Some(AboutMetadata::default()))?,
             &PredefinedMenuItem::separator(h)?,
             &settings,
             &PredefinedMenuItem::separator(h)?,
-            &updates?,
             &welcome?,
             &warning?,
             &credits?,
@@ -62,15 +61,37 @@ pub fn install<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
             &PredefinedMenuItem::select_all(h, None)?,
         ],
     )?;
+    let workshop = MenuItem::with_id(h, "workshop-window", crate::bandroom::NAME, true, None::<&str>)?;
+    let effects = MenuItem::with_id(h, "effects-window", "Visual Flow Controls", true, None::<&str>)?;
     let window = Submenu::with_items(
         h,
         "Window",
         true,
-        &[&PredefinedMenuItem::minimize(h, None)?, &PredefinedMenuItem::maximize(h, None)?, &PredefinedMenuItem::fullscreen(h, None)?, &PredefinedMenuItem::close_window(h, None)?],
+        &[
+            &workshop,
+            &effects,
+            &PredefinedMenuItem::separator(h)?,
+            &PredefinedMenuItem::minimize(h, None)?,
+            &PredefinedMenuItem::maximize(h, None)?,
+            &PredefinedMenuItem::fullscreen(h, None)?,
+            &PredefinedMenuItem::close_window(h, None)?,
+        ],
     )?;
     app.set_menu(Menu::with_items(h, &[&app_menu, &edit, &window])?)?;
     app.on_menu_event(|app, event| {
-        if let Some(name) = event_for(event.id().as_ref()) {
+        let id = event.id().as_ref();
+        let target = match id {
+            "workshop-window" => Some(crate::bandroom::LABEL),
+            "effects-window" => Some("main"),
+            _ => None,
+        };
+        if let Some(label) = target {
+            if let Some(window) = app.get_webview_window(label) {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        } else if let Some(name) = event_for(id) {
             let _ = app.emit(name, ());
         }
     });

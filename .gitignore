@@ -13,3 +13,7 @@ app/src-tauri/gen/
 .DS_Store
 .tmp/
 .claude/worktrees/
+
+# Generated Workshop UI and local Apple Silicon packages.
+/app/public/band-room.html
+/dist-workshop/

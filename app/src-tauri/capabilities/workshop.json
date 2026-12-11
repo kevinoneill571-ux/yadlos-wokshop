@@ -1,0 +1,10 @@
+{
+  "identifier": "workshop",
+  "description": "Local desktop workshop window",
+  "windows": [
+    "band-room"
+  ],
+  "permissions": [
+    "core:default"
+  ]
+}

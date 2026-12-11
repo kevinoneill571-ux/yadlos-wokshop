@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "visual[flow]",
+  "productName": "Yadlo's Wokshop",
   "version": "0.2.0",
-  "identifier": "fm.openflow.visuals",
+  "identifier": "app.yadlo.wokshop",
   "build": {
     "frontendDist": "../../dist-app",
     "beforeDevCommand": "npm --prefix .. run app:ui",
@@ -22,9 +22,14 @@
         "theme": "Dark",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
-        "trafficLightPosition": { "x": 24, "y": 28 },
+        "trafficLightPosition": {
+          "x": 24,
+          "y": 28
+        },
         "windowEffects": {
-          "effects": ["hudWindow"],
+          "effects": [
+            "hudWindow"
+          ],
           "state": "active"
         },
         "visible": false
@@ -36,8 +41,16 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.png"],
+    "targets": [
+      "app"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.png"
+    ],
     "resources": {
       "presets/starter/": "presets/starter/"
     },
@@ -47,10 +60,5 @@
       "infoPlist": "Info.plist"
     }
   },
-  "plugins": {
-    "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZBREZEMjA3NjY3NEZCODcKUldTSCszUm1COUxmK2xZQ2dlTnkrbitBZTJHejhSUWZKQytOVjJxSzlXWmI1aHgzSEg3b0o2YWwK",
-      "endpoints": ["https://github.com/openflowfm/visuals/releases/latest/download/latest.json"]
-    }
-  }
+  "plugins": {}
 }

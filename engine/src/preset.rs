@@ -171,7 +171,9 @@ pub fn decode(bytes: &[u8]) -> String {
 /// The preset pack's folder: `OPENFLOW_VISUALS_PRESETS` if set, otherwise
 /// `$HOME/.openflow/visuals/presets`.
 pub fn pack_dir() -> PathBuf {
-    pack_dir_from(std::env::var_os("OPENFLOW_VISUALS_PRESETS"), std::env::var_os("HOME"))
+    let home = std::env::var_os("HOME");
+    let workshop = home.as_ref().map(|home| PathBuf::from(home).join("Library/Application Support/app.yadlo.wokshop/visuals/presets").into_os_string());
+    pack_dir_from(std::env::var_os("OPENFLOW_VISUALS_PRESETS").or(workshop), home)
 }
 
 fn pack_dir_from(set: Option<OsString>, home: Option<OsString>) -> PathBuf {

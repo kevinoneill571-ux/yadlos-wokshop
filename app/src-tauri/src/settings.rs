@@ -30,7 +30,9 @@ use tauri::{AppHandle, Emitter};
 
 /// `~/.openflow/visuals`, or `$OPENFLOW_HOME/visuals`.
 pub fn dir() -> PathBuf {
-    dir_from(std::env::var_os("OPENFLOW_HOME"), std::env::var_os("HOME"))
+    let home = std::env::var_os("HOME");
+    let workshop = home.as_ref().map(|home| PathBuf::from(home).join("Library/Application Support/app.yadlo.wokshop").into_os_string());
+    dir_from(std::env::var_os("OPENFLOW_HOME").or(workshop), home)
 }
 
 fn dir_from(openflow_home: Option<OsString>, home: Option<OsString>) -> PathBuf {

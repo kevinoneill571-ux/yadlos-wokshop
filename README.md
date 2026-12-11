@@ -1,3 +1,48 @@
+# Yadlo's Wokshop
+
+Yadlo's Wokshop is an Apple Silicon macOS workspace for turning band recordings
+into shareable video. Open local recordings, select ranges in Studio, and pair a
+saved video clip with a saved audio clip in the Clip Library.
+
+- **Merge** saves the pair as one H.264/AAC MP4.
+- **Add Effects** opens Visual Flow's native controls. It uses the chosen clip's
+  audio and draws live while the preview plays.
+- **Post-overlay preview** blends the original picture and the visualizer with
+  a wet/dry dial. **Export MP4** records the 1080p composite in real time using
+  the source audio.
+
+This build opens local media and keeps the Workshop clip list for the current
+window session. The sample shared-library screens and Studio export presets
+illustrate workflows for a future shared backend.
+
+## Build the macOS app
+
+Use an Apple Silicon Mac with macOS Command Line Tools, Node 26, npm, Python 3,
+Rust, and CMake. From the repository root:
+
+```sh
+npm ci
+npm run workshop:check
+npm run workshop:build
+```
+
+The last command writes an ad hoc signed app to
+`dist-workshop/Yadlo's Wokshop.app`. Open it and select any bundled preset from
+**Add Effects → Visual Flow controls** to try the live overlay.
+
+To publish a build to an existing local Desktop shortcut target, first build
+as above, then run `python3 workshop/package.py --publish-to <directory>`. The
+publisher checks the signed bundle and switches the stable app link atomically.
+
+## Upstream Visual Flow
+
+Yadlo's Wokshop uses the native player and renderer from the
+[Visual Flow project](https://github.com/openflowfm/visuals). The upstream MIT
+license and bundled preset credits are included. The rest of this README
+describes the upstream player and its development tools.
+
+---
+
 # visual[flow]
 
 The visuals module of **open[flow]**: a MilkDrop player for the Mac. Open it, let it hear
