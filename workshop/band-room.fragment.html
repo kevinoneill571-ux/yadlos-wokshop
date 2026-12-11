@@ -142,23 +142,38 @@
 #band-room .pair-slot {min-width:0;min-height:40px;display:flex;align-items:stretch;border:1px dashed var(--line);border-radius:6px;background:var(--raised)}
 #band-room .pair-slot > .small {align-self:center;padding:4px 7px}
 #band-room .pair-slot.is-filled {border-style:solid;background:var(--panel)}
-#band-room .pair-bar {display:grid;align-content:center;min-width:min(34px,100%);padding:4px 7px;border-radius:5px;background:var(--clip);overflow:hidden}
-#band-room .pair-bar.audio {background:var(--audio)}
-#band-room .pair-bar span,#band-room .pair-bar strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#band-room .pair-bar {display:grid;gap:4px;width:100%;min-width:0;padding:5px 7px}
+#band-room .pair-bar header {padding:0;border:0;gap:6px;justify-content:space-between;flex-wrap:nowrap}
+#band-room .pair-bar strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #band-room .pair-bar strong {font-size:12px}
+#band-room .pair-range {position:relative;width:var(--clip-width);min-width:min(72px,100%);height:44px;border-radius:5px;overflow:hidden;background:var(--retained);--retained:var(--clip)}
+#band-room .pair-bar.audio .pair-range {--retained:var(--audio)}
+#band-room .pair-artwork {position:absolute;inset:0;display:flex;align-items:center;overflow:hidden;pointer-events:none}
+#band-room .pair-artwork canvas {width:100%;height:100%}
+#band-room .pair-artwork img,#band-room .pair-missing-frame {height:100%;flex:1 1 0;min-width:0;width:0;object-fit:cover}
+#band-room .pair-artwork img + img {border-left:1px solid #0005}
+#band-room .pair-artwork-status {margin:0 33px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+#band-room .pair-retained {position:absolute;z-index:1;inset-block:0;left:var(--trim-in);right:calc(100% - var(--trim-out));border-inline:1px solid var(--accent);box-shadow:0 0 0 100vmax #100c18ae;pointer-events:none}
+#band-room button.pair-trim-handle {position:absolute;z-index:2;width:30px;min-height:19px;height:19px;padding:0;font-size:10px;line-height:1;font-weight:700;border-color:var(--on-accent);background:var(--accent);color:var(--on-accent);border-radius:4px;cursor:ew-resize;touch-action:none;user-select:none}
+#band-room .pair-trim-handle:focus-visible {outline-offset:-2px}
+#band-room .pair-trim-handle[data-pair-handle="in"] {top:0;left:clamp(0px,calc(var(--trim-in) - 15px),calc(100% - 30px))}
+#band-room .pair-trim-handle[data-pair-handle="out"] {bottom:0;left:clamp(0px,calc(var(--trim-out) - 15px),calc(100% - 30px))}
 #band-room .merge-panel[data-drag-track="audio"] [data-pair-slot="audio"],
 #band-room .merge-panel[data-drag-track="video"] [data-pair-slot="video"] {border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 #band-room .pair-media {display:grid;place-items:center;aspect-ratio:16/9;background:var(--frame);overflow:hidden}
 #band-room .pair-frame {width:100%;height:100%;display:grid;place-items:center;position:relative}
 #band-room .pair-frame video {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;pointer-events:none}
+#band-room .pair-frame[data-audio-tail="true"] {background:#000}
+#band-room [data-audio-tail="true"] video {visibility:hidden}
 #band-room .clip-bin [data-saved-clip] {user-select:none;cursor:grab;touch-action:none}
 #band-room .clip-bin [data-saved-clip]:active {cursor:grabbing}
 #band-room .clip-drag-label {position:fixed;z-index:5;pointer-events:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 9px;border:1px solid var(--accent);border-radius:7px;background:var(--panel);font-size:12px}
 #band-room .merge-panel[data-drop-active] {border-color:var(--accent)}
 #band-room .merge-actions {display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:12px}
 #band-room .merge-actions > div {min-width:0;overflow-wrap:anywhere}
-#band-room button.merge-submit {min-height:48px;min-width:136px;font-size:15px;letter-spacing:.04em;justify-content:center}
-@media(max-width:420px){#band-room .merge-actions{align-items:stretch;flex-direction:column}#band-room .merge-submit{align-self:end}}
+#band-room .merge-buttons {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+#band-room button.merge-submit {min-height:48px;font-size:15px;justify-content:center}
+@media(max-width:620px){#band-room .merge-actions{align-items:stretch;flex-direction:column}}
 #band-room .pair-frame [data-pair-empty] {color:#fff2e9;padding:12px;text-align:center}
 #band-room .clip-foot {padding:0 12px 10px}
 #band-room .clip-foot:empty {display:none}
@@ -173,13 +188,13 @@
 #band-room .effects-settings label {display:grid;gap:4px;min-width:0}
 #band-room .effects-settings input[type=file] {width:100%;min-width:0}
 #band-room .fx-frame {aspect-ratio:16/9;position:relative;overflow:hidden;background:#100c21;isolation:isolate}
+#band-room .fx-empty {position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px}
 #band-room .fx-layer {position:absolute;inset:0;background:#100c21}
-#band-room .fx-layer.shot {background-image:var(--hero70);background-position:center;background-size:cover}
 #band-room .fx-layer video,#band-room .fx-layer canvas {width:100%;height:100%;display:block;object-fit:contain}
 #band-room .fx-layer canvas {object-fit:cover}
 #band-room .fx-meta {padding:9px 12px}
 #band-room .mix-panel {display:grid;justify-items:center;gap:12px;padding:14px}
-#band-room .mix-dial {position:relative;width:118px;aspect-ratio:1;border-radius:50%;touch-action:none;cursor:ew-resize;--dial-angle:-27deg;--mix-sweep:108deg;background:conic-gradient(from 225deg,var(--accent) var(--mix-sweep),var(--line) var(--mix-sweep) 270deg,transparent 270deg)}
+#band-room .mix-dial {position:relative;width:118px;aspect-ratio:1;border-radius:50%;touch-action:none;cursor:ns-resize;--dial-angle:-27deg;--mix-sweep:108deg;background:conic-gradient(from 225deg,var(--accent) var(--mix-sweep),var(--line) var(--mix-sweep) 270deg,transparent 270deg)}
 #band-room .mix-dial::before {content:"";position:absolute;inset:11px;border-radius:50%;background:radial-gradient(circle at 35% 25%,var(--raised),var(--panel));border:1px solid var(--line);box-shadow:0 3px 7px #1c142831}
 #band-room .mix-dial::after {content:"";position:absolute;inset:15px;transform:rotate(var(--dial-angle));background:linear-gradient(var(--accent),var(--accent)) center top / 3px 17px no-repeat;pointer-events:none}
 #band-room .mix-dial input {position:absolute;inset:0;opacity:0;pointer-events:none}
@@ -332,14 +347,14 @@
   <div class="spread title"><div><p class="small">Band workspace</p><h1>Clip Library</h1></div><span class="small" data-library-clip-count></span></div>
   <div class="clip-layout">
     <section class="surface clip-bin" aria-label="Saved clips">
-      <div class="section-head"><h2>Saved clips</h2><p class="small">Drag or select a clip to add it to Merge.</p></div>
+      <div class="section-head"><h2>Saved clips</h2><p class="small">Select or drag a clip into Merge, then drag its In and Out handles to trim.</p></div>
       <div class="clip-groups">
         <section class="clip-group"><h2>Audio clips</h2><div data-library-track="audio"></div></section>
         <section class="clip-group"><h2>Video clips</h2><div data-library-track="video"></div></section>
       </div>
     </section>
     <section class="surface merge-panel" data-merge-panel aria-label="Merge">
-      <div class="spread section-head"><h2>Merge</h2><button class="quiet icontext" data-pair-effects hidden><i data-lucide="sparkles" aria-hidden="true"></i> Add Effects</button></div>
+      <div class="section-head"><h2>Merge</h2></div>
       <div class="pair-media" data-pair-media><div class="pair-frame" data-pair-frame>
         <span class="small" data-pair-empty>Drop one audio clip and one video clip here.</span>
         <video data-pair-video-media data-sample="VIDEO_CLIP_ASSET" crossorigin="anonymous" muted playsinline preload="metadata" hidden aria-label="Selected video clip"></video>
@@ -356,7 +371,10 @@
       <p class="small clip-foot" data-pair-status role="status"></p>
       <div class="merge-actions">
         <div><label class="cluster small">Format <select data-merge-format><option value="mp4">MP4</option><option value="mov">QuickTime (MOV)</option></select></label><p class="small" data-merge-status role="status"></p></div>
-        <button type="button" class="primary icontext merge-submit" data-merge-submit disabled>MERGE</button>
+        <div class="merge-buttons">
+          <button type="button" class="merge-submit" data-merge-submit disabled>Merge and Save</button>
+          <button type="button" class="primary merge-submit" data-pair-effects disabled>Merge and Add Effects</button>
+        </div>
       </div>
       <audio data-pair-audio crossorigin="anonymous" preload="auto" loop hidden data-board="BOARD_AUDIO_ASSET"></audio>
     </section>
@@ -365,59 +383,63 @@
 <section class="body" data-page="effects" aria-label="Add Effects" hidden>
   <div class="spread title">
     <div><p class="small">Studio / Effects</p><h1>Add Effects</h1></div>
-    <button class="primary icontext" data-fx-export><i data-lucide="arrow-up-right" aria-hidden="true"></i> Export MP4</button>
+    <div class="cluster title-actions">
+      <button type="button" class="primary icontext" data-fx-controls hidden><i data-lucide="sliders-horizontal" aria-hidden="true"></i> Visual Flow Controls</button>
+      <button type="button" class="primary icontext" data-fx-export disabled><i data-lucide="arrow-up-right" aria-hidden="true"></i> Export MP4</button>
+    </div>
   </div>
   <div class="effects-layout">
     <section class="surface" aria-label="Composited video with source audio">
       <div class="spread section-head">
         <div class="cluster"><h2>Result</h2><span class="small" data-fx-preview-source></span></div>
-        <div class="cluster"><span class="small" data-fx-layer-name>Sample visualizer</span><button data-fx-controls hidden>Visual Flow controls</button></div>
+        <span class="small" data-fx-layer-name></span>
       </div>
       <div class="fx-frame">
-        <div class="fx-layer shot" data-fx-dry-layer>
+        <p class="small fx-empty" data-fx-empty>Choose a source video in Inputs or merge clips in Clip Library.</p>
+        <div class="fx-layer" data-fx-dry-layer hidden>
           <video data-fx-dry-video crossorigin="anonymous" playsinline hidden aria-label="Original video"></video>
         </div>
-        <div class="fx-layer" data-fx-wet-layer>
-          <canvas data-fx-canvas width="768" height="432" aria-label="Sample visualizer overlay"></canvas>
+        <div class="fx-layer" data-fx-wet-layer hidden>
+          <canvas data-fx-canvas width="768" height="432" aria-label="Live visualizer overlay"></canvas>
           <video data-fx-wet-video muted playsinline hidden aria-label="Visual Flow overlay"></video>
         </div>
       </div>
       <div class="transport">
-        <button data-fx-play aria-label="Play result"><i data-lucide="play" aria-hidden="true"></i></button>
-        <input data-fx-scrub type="range" min="0" max="30" step="0.1" aria-label="Scrub result">
-        <span class="small mono" data-fx-time>00:00 / 00:30</span>
+        <button data-fx-play aria-label="Play result" disabled><i data-lucide="play" aria-hidden="true"></i></button>
+        <input data-fx-scrub type="range" min="0" max="0" step="0.1" aria-label="Scrub result" disabled>
+        <span class="small mono" data-fx-time>00:00 / 00:00</span>
       </div>
       <p class="small clip-foot" data-fx-preview-status role="status"></p>
       <p class="small clip-foot" data-fx-native-preview-status hidden></p>
-      <p class="small clip-foot" data-fx-fallback-note>Capture Visual Flow’s output window on your Mac, then import the recording here.</p>
       <div class="spread fx-meta" data-fx-export-row hidden>
         <p class="small" data-fx-export-status role="status"></p>
         <button class="quiet" data-fx-export-cancel hidden>Cancel export</button>
       </div>
-      <audio data-fx-audio crossorigin="anonymous" preload="auto" loop hidden></audio>
     </section>
     <div class="effects-sidebar">
       <section class="surface" aria-label="Overlay blend">
         <div class="section-head"><h2>Wet / Dry</h2></div>
         <div class="mix-panel">
           <div class="mix-dial" data-fx-dial>
-            <input data-fx-mix type="range" min="0" max="100" step="1" value="40" aria-label="Wet / dry video mix">
+            <input data-fx-mix type="range" min="0" max="100" step="1" value="40" aria-label="Wet / dry video mix" disabled>
           </div>
           <div class="mix-readout">
             <span><strong class="mono" data-fx-dry-level>60%</strong><span class="small">Dry · Original</span></span>
             <span><strong class="mono" data-fx-wet-level>40%</strong><span class="small">Wet · Visualizer</span></span>
           </div>
-          <p class="small">Audio follows the source video or cut.</p>
+          <p class="small">Audio comes from the source video.</p>
         </div>
       </section>
       <section class="surface" aria-label="Effects inputs">
         <div class="section-head"><h2>Inputs</h2></div>
         <fieldset class="effects-settings" data-fx-inputs>
-          <label class="small">Dry video<select data-fx-source><option value="cut">Friday Night Session · Studio cut</option><option value="merge" data-fx-source-merge hidden>Merged clip</option><option value="file" data-fx-source-file hidden>Local video</option></select></label>
-          <label class="small">Use a local video<input type="file" accept="video/*,.mov,.mp4,.webm" data-fx-dry-file></label>
-          <label class="small">Import Visual Flow capture<input type="file" accept="video/*,.mov,.mp4,.webm" data-fx-wet-file></label>
-          <button data-fx-use-live hidden>Use live output</button>
-          <p class="small" data-fx-import-status role="status"></p>
+          <button type="button" data-fx-choose-source>Choose Source Video</button>
+          <p class="small clip-foot" data-fx-source-status role="status"></p>
+          <div class="effects-settings" data-fx-overlay-inputs hidden>
+            <label class="small">Import Visual Flow capture<input type="file" accept="video/*,.mov,.mp4,.webm" data-fx-wet-file></label>
+            <button data-fx-use-live hidden>Use live output</button>
+            <p class="small" data-fx-import-status role="status"></p>
+          </div>
         </fieldset>
       </section>
     </div>
@@ -462,7 +484,7 @@
   const $ = name => one('[data-' + name + ']');
   const nativeVisuals = globalThis.YadloVisualFlow?.mount(room);
   const nativeMedia = new Map();
-  let nativeSampleAudio;
+  const pairArtwork = new Map();
   let currentPage = 'library';
   const recordings = [
     {id:1,name:'Rehearsal · Wide camera',owner:'Maya',type:'video',length:18000,size:'384 GB',format:'MOV',shot:'1'},
@@ -473,15 +495,15 @@
     audio:[{id:2,source:3,start:8004,end:8038}]
   };
   const savedClips = [
-    {id:1,source:1,start:24,end:54},
-    {id:2,source:3,start:8004,end:8034}
+    savedClip(1,1,24,54),
+    savedClip(2,3,8004,8034)
   ];
   const picked = {video:null,audio:null};
   let nextSavedClip = 3, clipAction = false;
   let mergedPair = null, audition = null, pairPosition = 0, pairTimer, savingMerge = false;
   const doublePressWindow = 300;
   let lastPressAt = -Infinity, lastTransport;
-  const effects = {source:'cut',position:0,mix:40,baseURL:null,overlayURL:null,overlayName:'',timer:null,dialPointer:null};
+  const effects = {position:0,mix:40,video:null,pickingVideo:false,overlayURL:null,overlayName:'',timer:null,dialDrag:null};
   const presets = {youtube:'16:9',reels:'9:16',feed:'1:1'};
   const preferences = {height:62,fit:'cover'};
   let sourceId = 3, selectedClipId = 1, mode = 'cut', inPoint = 8004, outPoint = 8034;
@@ -495,6 +517,9 @@
   const sourceById = id => recordings.find(recording => recording.id === id);
   const source = () => sourceById(sourceId);
   const duration = clip => clip.end - clip.start;
+  function savedClip(id,source,start,end) {
+    return {id,source,start,end,bounds:{start,end}};
+  }
   const trackDuration = track => clips[track].reduce((sum, clip) => sum + duration(clip), 0);
   const cutLength = () => Math.max(trackDuration('video'),trackDuration('audio'));
   function timestamp(seconds, showHours = seconds >= 3600) {
@@ -505,10 +530,7 @@
   }
   const sourceLength = () => source().length || 60;
   function sourceTime(seconds) {
-    if (!source().asset) return timestamp(seconds,sourceLength() >= 3600);
-    const millis = Math.round(seconds * 1000);
-    const fraction = String(millis % 1000).padStart(3,'0').replace(/0+$/,'');
-    return timestamp(millis / 1000,sourceLength() >= 3600) + (fraction ? '.' + fraction : '');
+    return (source().asset ? clipTime : timestamp)(seconds,sourceLength() >= 3600);
   }
   const windowLength = () => Math.min(windowSeconds,sourceLength());
   const clamp = (value,min,max) => Math.min(Math.max(value,min),max);
@@ -560,10 +582,8 @@
     }
     if (page === 'library') renderLibrary();
     else if (page === 'clips') renderClipLibrary();
-    else if (page === 'effects') {
-      refreshEffectsInputs();
-      renderEffectsPage();
-    } else renderStudio();
+    else if (page === 'effects') renderEffectsPage();
+    else renderStudio();
   }
   function thumb(recording, isLibrary) {
     const node = make('span',isLibrary ? 'library-image' : 'thumb');
@@ -1041,7 +1061,7 @@
     const name = recording.name.slice(0,-recording.extension.length - 1);
     recordings.push({id,asset:recording.token,name,owner:'You',type:recording.kind,
       length:recording.duration,size:asSize(recording.bytes),format:recording.extension.toUpperCase(),libraryClip:true});
-    savedClips.unshift({id:nextSavedClip++,source:id,start:0,end:recording.duration});
+    savedClips.unshift(savedClip(nextSavedClip++,id,0,recording.duration));
   }
   const clipNameDialog = one('[data-dialog="clip-name"]');
   let clipToName;
@@ -1055,7 +1075,7 @@
     if ($('cut-clip').disabled) return;
     if (!nativeVisuals) {
       const recording = source();
-      const clip = {id:nextSavedClip++,source:recording.id,start:inPoint,end:outPoint};
+      const clip = savedClip(nextSavedClip++,recording.id,inPoint,outPoint);
       savedClips.unshift(clip);
       $('grab-feedback').hidden = false;
       $('grab-status').textContent = 'Saved ' + timestamp(duration(clip)) + ' from ' + recording.name + ' to the Clip Library.';
@@ -1173,6 +1193,10 @@
     const restart = lastTransport === transport && now - lastPressAt <= doublePressWindow;
     lastTransport = transport;
     lastPressAt = restart ? -Infinity : now;
+    if (transport === 'effects') {
+      toggleEffectsPlayback(restart);
+      return;
+    }
     if (transport === 'merge') {
       if (restart) {
         pausePair();
@@ -1196,12 +1220,13 @@
   document.addEventListener('keydown',event => {
     if (event.key !== ' ' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
     if (all('dialog').some(dialog => dialog.open)) return;
-    const onMerge = !one('[data-page="clips"]').hidden;
-    if (!onMerge && one('[data-page="studio"]').hidden) return;
-    if (event.target.closest?.('input:not([type="range"]), select, textarea, button:not([data-handle]):not([data-play]):not([data-pair-play]):not([data-saved-clip][aria-pressed="true"]), [contenteditable]')) return;
+    if (currentPage === 'library') return;
+    if (event.target.closest?.('input:not([type="range"]), select, textarea, button:not([data-handle]):not([data-play]):not([data-pair-play]):not([data-fx-play]):not([data-view="effects"][aria-current="page"]):not([data-saved-clip][aria-pressed="true"]), [contenteditable]')) return;
     event.preventDefault();
     if (event.repeat) return;
-    if (onMerge) {
+    if (currentPage === 'effects') {
+      if (!effects.exportTask && effectsLength()) transportPress('effects');
+    } else if (currentPage === 'clips') {
       if (audition) transportPress('merge');
     } else if (pendingIn === null && !trimDrag) {
       transportPress('source');
@@ -1240,10 +1265,14 @@
   function pickedClip(track) {
     return savedClips.find(clip => clip.id === picked[track]);
   }
-  function clipRange(clip) {
-    const recording = sourceById(clip.source);
-    const showHours = recording.length >= 3600;
-    return timestamp(clip.start,showHours) + '–' + timestamp(clip.end,showHours);
+  function clipTime(seconds, showHours = seconds >= 3600) {
+    const millis = Math.round(seconds * 1000);
+    const fraction = String(millis % 1000).padStart(3,'0').replace(/0+$/,'');
+    return timestamp(millis / 1000,showHours) + (fraction ? '.' + fraction : '');
+  }
+  function clipRange(clip, range = clip) {
+    const showHours = sourceById(clip.source).length >= 3600;
+    return clipTime(range.start,showHours) + '–' + clipTime(range.end,showHours);
   }
   function renderClipLibrary() {
     $('library-clip-count').textContent = savedClips.length + ' saved clips';
@@ -1258,7 +1287,7 @@
         button.dataset.savedClip = clip.id;
         button.setAttribute('aria-pressed',String(picked[track] === clip.id));
         label.append(make('strong','',recording.name),make('small','small mono',clipRange(clip)));
-        button.append(thumb(recording,false),label,make('span','small mono',timestamp(duration(clip))));
+        button.append(thumb(recording,false),label,make('span','small mono',clipTime(duration(clip))));
         bindMergeDrag(button,clip,recording);
         group.append(button);
       }
@@ -1319,18 +1348,28 @@
   }
   function renderPairPosition() {
     const {length:limit, video} = audition;
+    $('pair-frame').dataset.audioTail = Boolean(video && duration(video) < limit && pairPosition >= duration(video));
     $('pair-scrub').value = pairPosition;
-    $('pair-scrub').setAttribute('aria-valuetext',timestamp(pairPosition));
-    $('pair-time').textContent = timestamp(pairPosition) + ' / ' + timestamp(limit);
+    $('pair-scrub').setAttribute('aria-valuetext',clipTime(pairPosition));
+    $('pair-time').textContent = timestamp(pairPosition) + ' / ' + clipTime(limit);
     if (video && $('pair-video-media').hidden) {
       const framing = 45 + 12 * Math.sin((video.start + pairPosition) / 13);
       $('pair-frame').style.backgroundPosition = framing + '% center';
     }
   }
-  function videoPosition(video,position) {
-    const time = video.start + position;
+  function pairMediaTime(clip,media,position) {
+    const time = clip.start + Math.min(position,duration(clip));
+    if (!media.loop) return time;
+    const period = media.duration > 0 && Number.isFinite(media.duration) ? media.duration : 4;
+    return time % period;
+  }
+  function seekPairMedia() {
+    if (!audition) return;
+    const {video,audio} = audition;
     const picture = $('pair-video-media');
-    return picture.loop && picture.duration > 0 ? time % picture.duration : time;
+    const sound = $('pair-audio');
+    if (video && !picture.hidden && picture.readyState) picture.currentTime = pairMediaTime(video,picture,pairPosition);
+    if (audio && sound.readyState) sound.currentTime = pairMediaTime(audio,sound,pairPosition);
   }
   function playPair() {
     if (!audition || pairTimer) return;
@@ -1339,19 +1378,19 @@
     const start = pairPosition;
     const startedAt = performance.now();
     const soundEnd = audio ? Math.min(end,duration(audio)) : 0;
+    const videoEnd = video ? duration(video) : 0;
     const player = $('pair-audio');
     const picture = $('pair-video-media');
-    const hasPicture = video && !picture.hidden;
+    const hasPicture = video && !picture.hidden && start < videoEnd;
     if (hasPicture) {
-      picture.currentTime = videoPosition(video,start);
+      picture.currentTime = pairMediaTime(video,picture,start);
       picture.play().catch(() => {
         if (pairTimer) $('pair-status').textContent = 'The selected video could not play in the preview.';
       });
     }
     let audioStart;
     if (start < soundEnd) {
-      const audioTime = audio.start + start;
-      player.currentTime = player.loop ? audioTime % 4 : audioTime;
+      player.currentTime = pairMediaTime(audio,player,start);
       audioStart = player.play();
     }
     $('pair-play').setAttribute('aria-label','Pause merged clip');
@@ -1360,8 +1399,9 @@
     refreshIcons();
     const playing = setInterval(() => {
       pairPosition = Math.min(end,start + (performance.now() - startedAt) / 1000);
-      if (hasPicture && picture.readyState && !picture.seeking && pairPosition < end) {
-        const expected = videoPosition(video,pairPosition);
+      if (hasPicture && pairPosition >= videoEnd && !picture.paused) picture.pause();
+      if (hasPicture && picture.readyState && !picture.seeking && pairPosition < videoEnd) {
+        const expected = pairMediaTime(video,picture,pairPosition);
         const drift = Math.abs(picture.currentTime - expected);
         const distance = picture.loop ? Math.min(drift,Math.abs(picture.duration - drift)) : drift;
         if (distance > .4) picture.currentTime = expected;
@@ -1375,7 +1415,94 @@
       if (pairTimer === playing) $('pair-status').textContent = 'The selected audio could not play. Press Pause and then Play to retry.';
     });
   }
-  function renderPairTrack(track,clip,limit) {
+  async function samplePairArtwork(clip,track) {
+    if (track === 'audio') {
+      const data = $('pair-audio').dataset.board;
+      const wav = Uint8Array.from(atob(data.split(',')[1]),byte => byte.charCodeAt(0));
+      const context = new OfflineAudioContext(1,1,16000);
+      const decoded = await context.decodeAudioData(wav.buffer);
+      const samples = decoded.getChannelData(0);
+      const perBin = duration(clip.bounds) * decoded.sampleRate / 120;
+      const count = Math.min(samples.length,Math.ceil(perBin));
+      return {peaks:Array.from({length:120},(_,index) => {
+        const first = Math.floor(clip.bounds.start * decoded.sampleRate + index * perBin) % samples.length;
+        let peak = 0;
+        for (let i = 0; i < count; i++) peak = Math.max(peak,Math.abs(samples[(first + i) % samples.length]));
+        return peak;
+      })};
+    }
+    const video = make('video');
+    const signal = new AbortController().signal;
+    video.muted = true;
+    video.preload = 'auto';
+    video.src = $('pair-video-media').dataset.sample;
+    try {
+      await waitForFrame(video,signal);
+      const canvas = make('canvas');
+      canvas.width = 176;
+      canvas.height = Math.max(1,Math.round(176 * video.videoHeight / video.videoWidth));
+      const context = canvas.getContext('2d');
+      const frames = [];
+      for (let i = 0; i < 12; i++) {
+        const position = clip.bounds.start + (i + .5) * duration(clip.bounds) / 12;
+        video.currentTime = position % video.duration;
+        await waitForFrame(video,signal);
+        context.drawImage(video,0,0,canvas.width,canvas.height);
+        frames.push(canvas.toDataURL('image/jpeg',.72).split(',')[1]);
+      }
+      return {frames};
+    } finally {
+      video.removeAttribute('src');
+      video.load();
+    }
+  }
+  function renderPairArtwork(container,clip,track) {
+    if (!nativeVisuals && !globalThis.OfflineAudioContext) return;
+    const label = track === 'audio' ? 'waveform' : 'thumbnails';
+    const status = make('span','small pair-artwork-status','Loading ' + label + '…');
+    container.append(status);
+    let artwork = pairArtwork.get(clip.id);
+    pairArtwork.delete(clip.id);
+    if (!artwork) {
+      artwork = (nativeVisuals
+        ? nativeVisuals.clipArtwork(exportSelection({...clip.bounds,source:clip.source},track),track)
+        : samplePairArtwork(clip,track)).catch(() => null);
+    }
+    pairArtwork.set(clip.id,artwork);
+    if (pairArtwork.size > 24) pairArtwork.delete(pairArtwork.keys().next().value);
+    artwork.then(result => {
+      if (!result) {
+        if (pairArtwork.get(clip.id) === artwork) pairArtwork.delete(clip.id);
+        status.textContent = label[0].toUpperCase() + label.slice(1) + ' unavailable';
+        return;
+      }
+      if (result.peaks) {
+        const canvas = make('canvas');
+        canvas.width = result.peaks.length * 4;
+        canvas.height = 88;
+        canvas.setAttribute('aria-hidden','true');
+        const context = canvas.getContext('2d');
+        const normal = Math.max(.02,...result.peaks);
+        context.fillStyle = '#f7e5f0';
+        result.peaks.forEach((peak,i) => {
+          const height = Math.max(1,peak / normal * 72);
+          context.fillRect(i * 4,(canvas.height - height) / 2,2,height);
+        });
+        container.replaceChildren(canvas);
+      } else if (result.frames) {
+        const count = Math.min(result.frames.length,Math.max(1,Math.floor(container.clientWidth / 42)));
+        const frames = Array.from({length:count},(_,i) => result.frames[Math.floor((i + .5) * result.frames.length / count)]);
+        container.replaceChildren(...frames.map(frame => {
+          if (!frame) return make('span','pair-missing-frame');
+          const image = make('img');
+          image.alt = '';
+          image.src = 'data:image/jpeg;base64,' + frame;
+          return image;
+        }));
+      }
+    });
+  }
+  function renderPairTrack(track,clip,scale) {
     const slot = one('[data-pair-slot="' + track + '"]');
     slot.classList.toggle('is-filled',Boolean(clip));
     if (!clip) {
@@ -1384,25 +1511,128 @@
     }
     const recording = sourceById(clip.source);
     const bar = make('div','pair-bar' + (track === 'audio' ? ' audio' : ''));
-    bar.style.width = 100 * Math.min(1,duration(clip) / limit) + '%';
-    bar.setAttribute('data-tooltip',recording.name + ' · ' + clipRange(clip));
-    bar.append(make('strong','',recording.name),make('span','small mono',clipRange(clip)));
+    const caption = make('header','spread');
+    const summary = make('span','small mono');
+    const strip = make('div','pair-range');
+    const artwork = make('div','pair-artwork');
+    const retained = make('span','pair-retained');
+    strip.setAttribute('role','group');
+    strip.setAttribute('aria-label','Trim ' + track + ' clip');
+    retained.setAttribute('aria-hidden','true');
+    strip.append(retained);
+    const bounds = clip.bounds;
+    const length = duration(bounds);
+    const minimum = Math.min(.1,length);
+    strip.style.setProperty('--clip-width',100 * length / scale + '%');
+    caption.append(make('strong','',recording.name),summary);
+    bar.append(caption,strip);
+
+    let draft = {start:clip.start,end:clip.end};
+    let drag;
+    const handles = new Map();
+    const rangeFor = edge => edge === 'in' ? [bounds.start,Math.max(bounds.start,draft.end - minimum)] : [Math.min(bounds.end,draft.start + minimum),bounds.end];
+    const keyFor = edge => edge === 'in' ? 'start' : 'end';
+    function paintTrim() {
+      summary.textContent = clipRange(clip,draft) + ' · ' + clipTime(duration(draft));
+      for (const [edge,handle] of handles) {
+        const relative = draft[keyFor(edge)] - bounds.start;
+        const [min,max] = rangeFor(edge).map(value => Math.round((value - bounds.start) * 1000) / 1000);
+        strip.style.setProperty('--trim-' + edge,100 * relative / length + '%');
+        handle.setAttribute('aria-valuemin',min);
+        handle.setAttribute('aria-valuemax',max);
+        handle.setAttribute('aria-valuenow',Math.round(relative * 1000) / 1000);
+        handle.setAttribute('aria-valuetext',clipTime(relative) + ' into clip');
+      }
+    }
+    function adjust(edge,position) {
+      const [min,max] = rangeFor(edge);
+      draft[keyFor(edge)] = clamp(position,min,max);
+      paintTrim();
+    }
+    function applyTrim() {
+      if (clip.start === draft.start && clip.end === draft.end) return;
+      clip.start = draft.start;
+      clip.end = draft.end;
+      updateMergePreview();
+      renderClipLibrary();
+    }
+    for (const edge of ['in','out']) {
+      const label = edge === 'in' ? 'In' : 'Out';
+      const handle = make('button','pair-trim-handle',label);
+      handle.dataset.pairHandle = edge;
+      handle.setAttribute('type','button');
+      handle.setAttribute('role','slider');
+      handle.setAttribute('aria-label',(track === 'audio' ? 'Audio ' : 'Video ') + label);
+      handle.title = 'Drag to trim the ' + edge + ' point, or use the arrow keys';
+      handles.set(edge,handle);
+      strip.append(handle);
+      function move(event) {
+        if (drag?.id !== event.pointerId || drag.edge !== edge) return;
+        const step = length < 1 ? .01 : .1;
+        const offset = (drag.start - bounds.start) + (event.clientX - drag.x) * drag.secondsPerPixel;
+        adjust(edge,bounds.start + Math.round(offset / step) * step);
+      }
+      handle.addEventListener('pointerdown',event => {
+        if (event.button !== 0 || drag) return;
+        const width = strip.getBoundingClientRect().width;
+        if (!width) return;
+        pausePair();
+        drag = {id:event.pointerId,edge,x:event.clientX,start:draft[keyFor(edge)],secondsPerPixel:length / width};
+        handle.setPointerCapture(event.pointerId);
+      });
+      handle.addEventListener('pointermove',move);
+      handle.addEventListener('pointerup',event => {
+        if (drag?.id !== event.pointerId || drag.edge !== edge) return;
+        if (event.clientX !== drag.x || draft[keyFor(edge)] !== drag.start) move(event);
+        drag = undefined;
+        applyTrim();
+      });
+      handle.addEventListener('lostpointercapture',event => {
+        if (drag?.id !== event.pointerId || drag.edge !== edge) return;
+        drag = undefined;
+        draft = {start:clip.start,end:clip.end};
+        paintTrim();
+      });
+      handle.addEventListener('keydown',event => {
+        if (drag) return;
+        const [min,max] = rangeFor(edge);
+        const step = event.shiftKey ? 1 : length < 1 ? .01 : .1;
+        const position = {
+          ArrowLeft:draft[keyFor(edge)] - step, ArrowDown:draft[keyFor(edge)] - step,
+          ArrowRight:draft[keyFor(edge)] + step, ArrowUp:draft[keyFor(edge)] + step,
+          Home:min, End:max
+        }[event.key];
+        if (position === undefined) return;
+        event.preventDefault();
+        adjust(edge,position);
+        applyTrim();
+      });
+    }
+    strip.append(artwork);
+    renderPairArtwork(artwork,clip,track);
+    paintTrim();
     slot.replaceChildren(bar);
   }
   function assignMergeClip(clip) {
     const track = sourceById(clip.source).type;
     if (picked[track] === clip.id) return;
+    picked[track] = clip.id;
+    updateMergePreview();
+    const {video,audio} = audition;
+    const scale = Math.max(video ? duration(video.bounds) : 0,audio ? duration(audio.bounds) : 0);
+    renderPairTrack('audio',audio,scale);
+    renderPairTrack('video',video,scale);
+    renderClipLibrary();
+  }
+  function updateMergePreview() {
     pausePair();
     lastPressAt = -Infinity;
-    picked[track] = clip.id;
     pairPosition = 0;
     const video = pickedClip('video');
     const audio = pickedClip('audio');
-    mergedPair = video && audio ? {video,audio} : null;
-    const limit = duration(video || audio);
+    const limit = Math.max(video ? duration(video) : 0,audio ? duration(audio) : 0);
     audition = {video,audio,length:limit};
-    renderPairTrack('audio',audio,limit);
-    renderPairTrack('video',video,limit);
+    mergedPair = video && audio ? audition : null;
     const visual = video && sourceById(video.source);
     const frame = $('pair-frame');
     const picture = $('pair-video-media');
@@ -1418,8 +1648,6 @@
       if (picture.src !== videoURL) {
         $('pair-media').style.aspectRatio = '';
         picture.src = videoURL;
-      } else if (picture.readyState) {
-        picture.currentTime = videoPosition(video,0);
       }
     } else {
       picture.removeAttribute('src');
@@ -1429,25 +1657,26 @@
     $('pair-empty').textContent = audio ? 'Audio preview' : 'Drop a video clip here.';
     const ready = Boolean(mergedPair);
     $('pair-play').disabled = false;
-    $('pair-effects').hidden = !ready;
     $('pair-scrub').disabled = false;
     $('pair-scrub').max = limit;
     const player = $('pair-audio');
     const audioURL = audio && nativeMedia.get(audio.source);
     if (audio) {
       player.loop = !audioURL;
-      player.src = audioURL || player.dataset.board;
+      const url = audioURL || player.dataset.board;
+      if (player.src !== url) player.src = url;
     } else {
       player.removeAttribute('src');
     }
-    const timingNote = audio && duration(audio) < limit ? 'Audio ends at ' + timestamp(duration(audio)) + '.' : '';
+    const timingNote = audio && video && duration(video) < limit ? 'Audio only after ' + clipTime(duration(video)) + '.' :
+      audio && duration(audio) < limit ? 'Audio ends at ' + clipTime(duration(audio)) + '.' : '';
     const sampleNote = (audio && !audioURL) || (video && !originalVideo) ? 'Includes sample media.' : '';
     const pairNote = !ready ? (audio ? 'Add a video clip to merge.' : 'Add an audio clip to merge.') : '';
     $('pair-status').textContent = [sampleNote,timingNote,pairNote].filter(Boolean).join(' ');
+    seekPairMedia();
     renderPairPosition();
     if (!savingMerge) $('merge-status').textContent = '';
-    $('merge-submit').disabled = !ready || savingMerge;
-    renderClipLibrary();
+    updateMergeActions();
   }
   $('pair-video-media').addEventListener('loadedmetadata',() => {
     const video = pickedClip('video');
@@ -1456,8 +1685,9 @@
     if (picture.videoWidth && picture.videoHeight) {
       $('pair-media').style.aspectRatio = picture.videoWidth + ' / ' + picture.videoHeight;
     }
-    picture.currentTime = videoPosition(video,pairPosition);
+    if (!pairTimer) seekPairMedia();
   });
+  $('pair-audio').addEventListener('loadedmetadata',() => { if (!pairTimer) seekPairMedia(); });
   $('pair-video-media').addEventListener('error',() => {
     if (pickedClip('video') && !$('pair-video-media').hidden) {
       $('pair-status').textContent = 'The selected video could not load in the preview.';
@@ -1468,92 +1698,72 @@
     const token = recording.asset || (track === 'video' ? 'sample-video' : 'sample-board');
     return {token,start:clip.start,end:clip.end};
   }
-  $('merge-submit').addEventListener('click',async () => {
+  function updateMergeActions() {
+    const disabled = !mergedPair || savingMerge;
+    $('merge-submit').disabled = disabled;
+    $('pair-effects').disabled = disabled;
+  }
+  function setEffectsVideo(recording) {
+    pauseEffects();
+    effects.video = recording;
+    effects.position = 0;
+    lastPressAt = -Infinity;
+    $('fx-preview-status').textContent = '';
+    $('fx-source-status').textContent = '';
+    $('fx-export-row').hidden = true;
+    if (currentPage === 'effects') renderEffectsPage();
+  }
+  async function mergeSelection(addEffects) {
     if (!mergedPair || savingMerge) return;
     if (!nativeVisuals) {
-      $('merge-status').textContent = 'Save merged video in the macOS app.';
+      $('merge-status').textContent = 'Merge clips in the macOS app.';
       return;
     }
     const {video,audio} = mergedPair;
-    const format = $('merge-format').value;
     savingMerge = true;
-    $('merge-submit').disabled = true;
-    $('merge-status').textContent = 'Choose a name and folder for the merged video…';
+    updateMergeActions();
+    $('merge-status').textContent = addEffects ? 'Rendering the merged clip…' : 'Choose a name and folder for the merged video…';
     pausePair();
     try {
-      const destination = await nativeVisuals.merge(exportSelection(video,'video'),exportSelection(audio,'audio'),format);
-      $('merge-status').textContent = destination ? 'Saved ' + destination : 'Save canceled.';
+      const videoSelection = exportSelection(video,'video');
+      const audioSelection = exportSelection(audio,'audio');
+      if (addEffects) {
+        const recording = await nativeVisuals.mergeForEffects(videoSelection,audioSelection);
+        setEffectsVideo({...recording,name:'Merged clip'});
+        $('merge-status').textContent = '';
+        showPage('effects');
+      } else {
+        const saved = await nativeVisuals.merge(videoSelection,audioSelection,$('merge-format').value);
+        if (saved) setEffectsVideo(saved.recording);
+        $('merge-status').textContent = saved ? 'Saved ' + saved.path : 'Save canceled.';
+      }
     } catch (error) {
       $('merge-status').textContent = String(error);
     } finally {
       savingMerge = false;
-      $('merge-submit').disabled = !mergedPair;
+      updateMergeActions();
     }
-  });
+  }
+  $('merge-submit').addEventListener('click',() => mergeSelection(false));
+  $('pair-effects').addEventListener('click',() => mergeSelection(true));
   $('pair-play').addEventListener('click',() => { if (audition) transportPress('merge'); });
   $('pair-scrub').addEventListener('input',event => {
     if (!audition) return;
-    const {video,length:limit} = audition;
+    const {length:limit} = audition;
     const wasPlaying = Boolean(pairTimer);
     pausePair();
     lastPressAt = -Infinity;
     pairPosition = clamp(Number(event.target.value),0,limit);
-    const picture = $('pair-video-media');
-    if (video && !picture.hidden && picture.readyState) picture.currentTime = videoPosition(video,pairPosition);
+    seekPairMedia();
     renderPairPosition();
     if (wasPlaying && pairPosition < limit) playPair();
   });
 
-  function refreshEffectsInputs() {
-    $('fx-source-merge').hidden = !mergedPair;
-    $('fx-source-file').hidden = !effects.baseURL;
-    $('fx-source').value = effects.source;
-  }
   function updateNativeVisuals() {
-    nativeVisuals?.update(currentPage,!effects.overlayURL,Boolean(effects.timer));
-  }
-  function mergedVideoURL() {
-    return effects.source === 'merge' && mergedPair ? nativeMedia.get(mergedPair.video.source) : undefined;
+    nativeVisuals?.update(currentPage,Boolean(effects.video && !effects.overlayURL),Boolean(effects.timer));
   }
   function effectsLength() {
-    if (effects.source === 'merge' && mergedPair) return duration(mergedPair.video);
-    if (effects.source === 'file') {
-      const length = $('fx-dry-video').duration;
-      return Number.isFinite(length) ? length : 0;
-    }
-    return cutLength();
-  }
-  function drawEffect(canvas,t) {
-    const context = canvas.getContext?.('2d');
-    if (!context) return;
-    const {width,height} = canvas;
-    context.globalCompositeOperation = 'source-over';
-    const background = context.createRadialGradient(width * .52,height * .47,0,width * .5,height * .5,width * .65);
-    background.addColorStop(0,'#241044');
-    background.addColorStop(.65,'#10162a');
-    background.addColorStop(1,'#080c18');
-    context.fillStyle = background;
-    context.fillRect(0,0,width,height);
-    context.globalCompositeOperation = 'screen';
-    const beat = Math.pow(Math.max(0,Math.cos(t * Math.PI * 4)),5);
-    for (let strand = 0; strand < 28; strand++) {
-      const phase = strand / 28 * Math.PI * 2;
-      context.beginPath();
-      for (let i = 0; i <= 180; i++) {
-        const angle = i / 180 * Math.PI * 2;
-        const swell = 1 + .13 * Math.sin(5 * angle + phase + t * .9) + .10 * Math.cos(3 * angle - t);
-        const radius = (104 + 19 * beat + 24 * Math.sin(phase + 2 * angle - t * .7)) * swell;
-        const x = width / 2 + Math.cos(angle + t * .25) * radius * 2.05 + 52 * Math.cos(2 * angle + phase);
-        const y = height / 2 + Math.sin(angle) * radius + 27 * Math.sin(3 * angle + phase);
-        if (i === 0) context.moveTo(x,y);
-        else context.lineTo(x,y);
-      }
-      const hue = 185 + 115 * (strand / 27);
-      context.strokeStyle = 'hsla(' + hue + ',88%,65%,' + (.24 + beat * .16) + ')';
-      context.lineWidth = strand % 7 === 0 ? 2 : 1;
-      context.stroke();
-    }
-    context.globalCompositeOperation = 'source-over';
+    return effects.video?.duration ?? 0;
   }
   function setEffectsMix(value) {
     effects.mix = clamp(Math.round(value),0,100);
@@ -1572,49 +1782,47 @@
     effects.position = clamp(effects.position,0,length);
     $('fx-play').disabled = !length || Boolean(effects.exportTask);
     $('fx-scrub').disabled = !length || Boolean(effects.exportTask);
-    $('fx-export').disabled = !length || Boolean(effects.exportTask);
+    $('fx-export').disabled = !length || effects.pickingVideo || Boolean(effects.exportTask);
     $('fx-scrub').max = length;
     $('fx-scrub').value = effects.position;
     $('fx-time').textContent = timestamp(effects.position) + ' / ' + timestamp(length);
-    if (effects.source !== 'file') {
-      const clip = effects.source === 'merge' ? mergedPair?.video : getClipAt('video',effects.position);
-      const recording = clip && sourceById(clip.source);
-      $('fx-dry-layer').dataset.shot = recording?.shot || '';
-      $('fx-dry-layer').style.backgroundImage = recording?.shot ? '' : 'none';
-    }
-    if (!effects.overlayURL && !nativeVisuals) drawEffect($('fx-canvas'),effects.position);
   }
   function seekEffectMedia() {
     const dry = $('fx-dry-video');
     const wet = $('fx-wet-video');
-    const target = effects.source === 'file' ? effects.position : mergedVideoURL() ? mergedPair.video.start + effects.position : null;
-    if (target !== null && Number.isFinite(dry.duration) && Math.abs(dry.currentTime - target) > .001) dry.currentTime = target;
+    if (effects.video && Number.isFinite(dry.duration) && Math.abs(dry.currentTime - effects.position) > .001) dry.currentTime = effects.position;
     if (effects.overlayURL && Number.isFinite(wet.duration)) {
       const target = Math.min(effects.position,wet.duration);
       if (Math.abs(wet.currentTime - target) > .001) wet.currentTime = target;
     }
   }
   function renderEffectsPage() {
-    const local = effects.source === 'file';
     const dry = $('fx-dry-video');
-    const dryURL = local ? effects.baseURL : mergedVideoURL();
-    dry.hidden = !dryURL;
-    dry.muted = !local;
-    if (dryURL && dry.src !== dryURL) dry.src = dryURL;
-    if (dryURL) $('fx-dry-layer').style.backgroundImage = 'none';
+    const video = effects.video;
+    const ready = Boolean(video);
     const overlay = Boolean(effects.overlayURL);
-    $('fx-layer-name').textContent = overlay ? effects.overlayName : nativeVisuals ? 'Live' : 'Sample visualizer';
+    $('fx-empty').hidden = ready;
+    $('fx-dry-layer').hidden = !ready;
+    $('fx-wet-layer').hidden = !ready;
+    $('fx-mix').disabled = !ready || Boolean(effects.exportTask);
+    $('fx-inputs').disabled = Boolean(effects.exportTask);
+    $('fx-overlay-inputs').hidden = !ready;
+    $('fx-choose-source').disabled = effects.pickingVideo;
+    dry.hidden = !ready;
+    if (video && dry.src !== video.url) dry.src = video.url;
+    $('fx-layer-name').textContent = ready ? (overlay ? effects.overlayName : 'Live') : '';
     $('fx-use-live').hidden = !nativeVisuals || !overlay;
+    $('fx-native-preview-status').hidden = !ready || !nativeVisuals;
     updateNativeVisuals();
     $('fx-canvas').hidden = overlay;
     $('fx-wet-video').hidden = !overlay;
-    $('fx-preview-source').textContent = local ? 'Local video' : effects.source === 'merge' ? 'Merged clip' : 'Friday Night Session';
+    $('fx-preview-source').textContent = video?.name ?? '';
     setEffectsMix(effects.mix);
     renderEffectsPosition();
     seekEffectMedia();
   }
   function playEffectMedia(media) {
-    if (media === $('fx-audio') || (media === $('fx-dry-video') && effects.source === 'file')) nativeVisuals?.audio(media);
+    if (media === $('fx-dry-video')) nativeVisuals?.audio(media);
     const result = media.play();
     result?.catch(() => {
       if (effects.timer) {
@@ -1624,44 +1832,11 @@
       }
     });
   }
-  function syncEffectsAudio(play = true) {
-    if (effects.source === 'file') return;
-    const tracks = effects.source === 'merge' ? [mergedPair.audio] : clips.audio;
-    const player = $('fx-audio');
-    let offset = 0;
-    for (const clip of tracks) {
-      if (effects.position < offset + duration(clip)) {
-        if (effects.soundClip !== clip) {
-          effects.soundClip = clip;
-          const actual = nativeMedia.get(clip.source);
-          const data = $('pair-audio').dataset.board;
-          if (nativeVisuals && !actual && !nativeSampleAudio) {
-            const wav = Uint8Array.from(atob(data.split(',')[1]),byte => byte.charCodeAt(0));
-            nativeSampleAudio = URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));
-          }
-          const url = actual || nativeSampleAudio || data;
-          if (player.src !== url) player.src = url;
-          player.loop = !actual;
-          const position = clip.start + effects.position - offset;
-          player.currentTime = actual ? position : position % 4;
-          if (play) playEffectMedia(player);
-        } else if (play && player.paused && !effects.timer) {
-          playEffectMedia(player);
-        }
-        return;
-      }
-      offset += duration(clip);
-    }
-    if (!player.paused) player.pause();
-    effects.soundClip = null;
-  }
   function pauseEffects() {
     if (!effects.timer) return;
     clearInterval(effects.timer);
     effects.timer = null;
     updateNativeVisuals();
-    effects.soundClip = null;
-    $('fx-audio').pause();
     $('fx-dry-video').pause();
     $('fx-wet-video').pause();
     $('fx-play').setAttribute('aria-label','Play result');
@@ -1672,37 +1847,52 @@
     const end = effectsLength();
     if (!end || effects.timer) return;
     if (effects.position >= end) effects.position = 0;
-    const local = effects.source === 'file';
     const dry = $('fx-dry-video');
     const wet = $('fx-wet-video');
     seekEffectMedia();
-    const start = effects.position;
-    const startTime = performance.now();
     $('fx-preview-status').textContent = '';
     $('fx-play').setAttribute('aria-label','Pause result');
     $('fx-play').replaceChildren(icon('pause'));
     refreshIcons();
-    if (local || mergedVideoURL()) playEffectMedia(dry);
-    if (!local) syncEffectsAudio();
+    playEffectMedia(dry);
     const useWet = effects.overlayURL && (!effects.exportTask || effects.mix > 0);
-    if (useWet && start < wet.duration) playEffectMedia(wet);
+    if (useWet && effects.position < wet.duration) playEffectMedia(wet);
     effects.timer = setInterval(() => {
-      effects.position = Math.min(end,local ? dry.currentTime : start + (performance.now() - startTime) / 1000);
+      effects.position = Math.min(end,dry.currentTime);
       if (useWet && effects.position < wet.duration && Math.abs(wet.currentTime - effects.position) > .25) {
         wet.currentTime = effects.position;
         if (wet.paused) playEffectMedia(wet);
       }
       renderEffectsPosition();
-      syncEffectsAudio();
-      if (effects.position >= end || (local && dry.ended)) pauseEffects();
+      if (effects.position >= end || dry.ended) pauseEffects();
     },50);
     updateNativeVisuals();
   }
-  if (nativeVisuals) {
-    $('fx-controls').hidden = false;
-    $('fx-native-preview-status').hidden = false;
-    $('fx-fallback-note').hidden = true;
-  }
+  if (nativeVisuals) $('fx-controls').hidden = false;
+  $('fx-choose-source').addEventListener('click',async () => {
+    if (effects.pickingVideo || effects.exportTask) return;
+    const status = $('fx-source-status');
+    if (!nativeVisuals) {
+      status.textContent = 'Choose a source video in the macOS app.';
+      return;
+    }
+    pauseEffects();
+    effects.pickingVideo = true;
+    $('fx-choose-source').disabled = true;
+    renderEffectsPosition();
+    status.textContent = 'Choose a video from your Mac…';
+    try {
+      const video = await nativeVisuals.pickEffectsVideo();
+      status.textContent = '';
+      if (video) setEffectsVideo(video);
+    } catch (error) {
+      status.textContent = error?.message || String(error);
+    } finally {
+      effects.pickingVideo = false;
+      $('fx-choose-source').disabled = false;
+      renderEffectsPosition();
+    }
+  });
   $('fx-use-live').addEventListener('click',() => {
     if (!nativeVisuals) return;
     pauseEffects();
@@ -1710,30 +1900,6 @@
     effects.overlayURL = null;
     $('fx-wet-video').removeAttribute('src');
     $('fx-import-status').textContent = '';
-    renderEffectsPage();
-  });
-  $('fx-source').addEventListener('change',event => {
-    pauseEffects();
-    effects.source = event.target.value;
-    effects.position = 0;
-    renderEffectsPage();
-  });
-  $('pair-effects').addEventListener('click',() => {
-    if (!mergedPair) return;
-    effects.source = 'merge';
-    effects.position = 0;
-    showPage('effects');
-  });
-  $('fx-dry-file').addEventListener('change',event => {
-    const file = event.target.files[0];
-    if (!file) return;
-    pauseEffects();
-    if (effects.baseURL) URL.revokeObjectURL(effects.baseURL);
-    effects.baseURL = URL.createObjectURL(file);
-    $('fx-dry-video').src = effects.baseURL;
-    effects.source = 'file';
-    effects.position = 0;
-    refreshEffectsInputs();
     renderEffectsPage();
   });
   $('fx-wet-file').addEventListener('change',event => {
@@ -1747,21 +1913,38 @@
     $('fx-import-status').textContent = 'Loading Visual Flow capture…';
     renderEffectsPage();
   });
-  $('fx-dry-video').addEventListener('loadedmetadata',renderEffectsPage);
+  $('fx-dry-video').addEventListener('loadedmetadata',event => {
+    const dry = event.target;
+    if (effects.video?.url === dry.currentSrc && Number.isFinite(dry.duration) && dry.duration > 0) {
+      effects.video.duration = dry.duration;
+    }
+    renderEffectsPage();
+  });
   $('fx-wet-video').addEventListener('loadedmetadata',() => {
     $('fx-import-status').textContent = 'Overlay ready · ' + timestamp($('fx-wet-video').duration);
     renderEffectsPage();
   });
   for (const [name,message] of [
-    ['fx-dry-video','This browser could not open the source video. Try an H.264 MP4.'],
+    ['fx-dry-video','Workshop could not play the source video. Try an H.264 MP4.'],
     ['fx-wet-video','This browser could not open the Visual Flow capture. Try an H.264 MP4.']
   ]) $(name).addEventListener('error',() => {
-    $('fx-import-status').textContent = message;
+    $(name === 'fx-dry-video' ? 'fx-source-status' : 'fx-import-status').textContent = message;
     $('fx-preview-status').textContent = message;
   });
+  function toggleEffectsPlayback(restart = false) {
+    if (restart) {
+      pauseEffects();
+      effects.position = 0;
+      renderEffectsPosition();
+    } else if (effects.timer) {
+      pauseEffects();
+      return;
+    }
+    playEffects();
+  }
   $('fx-play').addEventListener('click',() => {
-    if (effects.timer) pauseEffects();
-    else playEffects();
+    lastPressAt = -Infinity;
+    if (!effects.exportTask) toggleEffectsPlayback();
   });
   $('fx-scrub').addEventListener('input',event => {
     const wasPlaying = Boolean(effects.timer);
@@ -1772,30 +1955,30 @@
     if (wasPlaying && effects.position < effectsLength()) playEffects();
   });
   $('fx-mix').addEventListener('input',event => setEffectsMix(Number(event.target.value)));
-  function pointMixDial(event) {
-    const bounds = $('fx-dial').getBoundingClientRect();
-    const x = event.clientX - bounds.left - bounds.width / 2;
-    const y = event.clientY - bounds.top - bounds.height / 2;
-    if (Math.hypot(x,y) < 8) return;
-    const degrees = Math.atan2(x,-y) * 180 / Math.PI;
-    setEffectsMix((degrees + 135) / 2.7);
+  function dragMixDial(event) {
+    const drag = effects.dialDrag;
+    if (drag?.id !== event.pointerId) return;
+    drag.mix = clamp(drag.mix + (drag.y - event.clientY) * 100 / 120,0,100);
+    drag.y = event.clientY;
+    setEffectsMix(drag.mix);
   }
   $('fx-dial').addEventListener('pointerdown',event => {
-    if (event.button !== 0 || effects.dialPointer !== null || effects.exportTask) return;
-    effects.dialPointer = event.pointerId;
+    if (event.button !== 0 || effects.dialDrag || $('fx-mix').disabled) return;
+    effects.dialDrag = {id:event.pointerId,y:event.clientY,mix:effects.mix};
     $('fx-dial').setPointerCapture(event.pointerId);
     $('fx-mix').focus({preventScroll:true});
-    pointMixDial(event);
   });
-  $('fx-dial').addEventListener('pointermove',event => {
-    if (effects.dialPointer === event.pointerId) pointMixDial(event);
-  });
+  $('fx-dial').addEventListener('pointermove',dragMixDial);
   $('fx-dial').addEventListener('pointerup',event => {
-    if (effects.dialPointer === event.pointerId) pointMixDial(event);
+    if (effects.dialDrag?.id !== event.pointerId) return;
+    dragMixDial(event);
+    effects.dialDrag = null;
   });
-  $('fx-dial').addEventListener('lostpointercapture',event => {
-    if (effects.dialPointer === event.pointerId) effects.dialPointer = null;
-  });
+  for (const event of ['pointercancel','lostpointercapture']) {
+    $('fx-dial').addEventListener(event,event => {
+      if (effects.dialDrag?.id === event.pointerId) effects.dialDrag = null;
+    });
+  }
 
   function waitForFrame(media,signal) {
     if (media.readyState >= 2 && !media.seeking) return Promise.resolve();
@@ -1829,16 +2012,6 @@
       else ready();
     });
   }
-  function exportImage() {
-    const image = new Image();
-    const asset = getComputedStyle(room).getPropertyValue('--hero70').trim().match(/^url\(["']?(.*?)["']?\)$/)?.[1];
-    if (!asset) return Promise.reject(new Error('The source preview image could not be found.'));
-    return new Promise((resolve,reject) => {
-      image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error('The source preview image could not be read.'));
-      image.src = asset;
-    });
-  }
   function drawToFrame(context,media,fit) {
     const width = media.videoWidth || media.naturalWidth || media.width;
     const height = media.videoHeight || media.naturalHeight || media.height;
@@ -1850,7 +2023,7 @@
     context.drawImage(media,(targetWidth - w) / 2,(targetHeight - h) / 2,w,h);
   }
   function exportPostOverlay() {
-    if (effects.exportTask || !effectsLength()) return;
+    if (effects.exportTask || effects.pickingVideo || !effectsLength()) return;
     const status = $('fx-export-status');
     $('fx-export-row').hidden = false;
     if (!nativeVisuals) {
@@ -1864,13 +2037,11 @@
     }
     const controller = new AbortController();
     effects.exportTask = controller;
-    effects.dialPointer = null;
+    effects.dialDrag = null;
     const duration = effectsLength();
     const previousPosition = effects.position;
     const original = $('fx-dry-video');
     const visualizer = effects.overlayURL ? $('fx-wet-video') : $('fx-canvas');
-    const realDry = effects.source === 'file' || Boolean(mergedVideoURL());
-    const audio = effects.source === 'file' ? original : $('fx-audio');
     const canvas = document.createElement('canvas');
     canvas.width = 1920;
     canvas.height = 1080;
@@ -1879,7 +2050,6 @@
     wetCanvas.width = canvas.width;
     wetCanvas.height = canvas.height;
     const wet = wetCanvas.getContext('2d',{alpha:false});
-    let sampleImage;
     pauseEffects();
     renderEffectsPosition();
     $('fx-mix').disabled = true;
@@ -1887,28 +2057,21 @@
     $('fx-export-cancel').hidden = false;
     status.textContent = 'Choose where to save the MP4…';
     const capture = {
-      canvas,media:audio,duration,
+      canvas,media:original,duration,
       signal:controller.signal,
       async prepare(signal) {
         status.textContent = 'Preparing the preview…';
         effects.position = 0;
         renderEffectsPosition();
         seekEffectMedia();
-        if (effects.source !== 'file') syncEffectsAudio(false);
-        const pending = [];
-        if (realDry) pending.push(waitForFrame(original,signal));
-        else if (mix < 1) pending.push(exportImage().then(image => { sampleImage = image; }));
+        const pending = [waitForFrame(original,signal)];
         if (effects.overlayURL && mix > 0) pending.push(waitForFrame(visualizer,signal));
-        if (audio !== original && audio.getAttribute('src')) pending.push(waitForFrame(audio,signal));
         await Promise.all(pending);
       },
       paint() {
-        context.fillStyle = '#100c21';
+        context.fillStyle = '#000';
         context.fillRect(0,0,canvas.width,canvas.height);
-        if (mix < 1) {
-          if (realDry && original.readyState >= 2) drawToFrame(context,original,Math.min);
-          else if (sampleImage && $('fx-dry-layer').dataset.shot) drawToFrame(context,sampleImage,Math.max);
-        }
+        if (mix < 1 && original.readyState >= 2) drawToFrame(context,original,Math.min);
         if (mix > 0) {
           wet.fillStyle = '#100c21';
           wet.fillRect(0,0,wetCanvas.width,wetCanvas.height);

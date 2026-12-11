@@ -249,6 +249,28 @@ fn register(path: PathBuf, address: SocketAddr, helper: &Path, store: &MediaStor
 }
 
 #[tauri::command]
+pub async fn bandroom_pick_effects_video(window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<Option<Recording>, String> {
+    workshop(&window)?;
+    let Some(path) = app.dialog().file().set_parent(&window).set_title("Choose Source Video").blocking_pick_file() else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|error| error.to_string())?;
+    let store = store.inner().clone();
+    let helper = tools(&app)?.join("WorkshopMerge");
+    tauri::async_runtime::spawn_blocking(move || {
+        let address = store.preview_address().map_err(|error| error.to_string())?;
+        let recording = register(path, address, &helper, &store)?;
+        if recording.kind != "video" {
+            store.sources.lock().unwrap().remove(&recording.token);
+            return Err("Choose a file that contains a video track.".into());
+        }
+        Ok(Some(recording))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
 pub async fn bandroom_pick_recordings(window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<Picked, String> {
     workshop(&window)?;
     let Some(paths) = app.dialog().file().set_parent(&window).set_title("Import Audio or Video File").blocking_pick_files() else {
@@ -323,6 +345,35 @@ impl ExportClip {
     }
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum ClipArtwork {
+    Waveform { peaks: Vec<f32> },
+    Filmstrip { frames: Vec<Option<String>> },
+}
+
+#[tauri::command]
+pub async fn bandroom_clip_artwork(clip: Clip, kind: String, window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<ClipArtwork, String> {
+    workshop(&window)?;
+    let operation = match kind.as_str() {
+        "audio" => "waveform",
+        "video" => "filmstrip",
+        _ => return Err("Choose an audio or video clip.".into()),
+    };
+    let tools = tools(&app)?;
+    let clip = clip.resolve(&store, &tools, &kind)?;
+    let helper = tools.join("WorkshopMerge");
+    tauri::async_runtime::spawn_blocking(move || {
+        let result = run(&helper, |command| {
+            command.arg(operation);
+            clip.args(command);
+        })?;
+        serde_json::from_slice(&result).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 struct ExportGuard(Arc<AtomicBool>);
 impl Drop for ExportGuard {
     fn drop(&mut self) {
@@ -370,7 +421,7 @@ impl PendingOutput {
     }
 }
 
-fn export(audio: ExportClip, video: ExportClip, destination: PathBuf, helper: PathBuf) -> Result<String, String> {
+fn export(audio: ExportClip, video: ExportClip, destination: PathBuf, helper: &Path) -> Result<String, String> {
     if let Ok(original) = fs::canonicalize(&destination) {
         if original == video.path || original == audio.path {
             return Err("Choose a different name to preserve the original recordings.".into());
@@ -379,7 +430,7 @@ fn export(audio: ExportClip, video: ExportClip, destination: PathBuf, helper: Pa
     let extension = destination.extension().ok_or("Missing video format.")?.to_owned();
     let pending = PendingOutput::new(destination)?;
     let output = pending.scratch.0.join(Path::new("merge").with_extension(extension));
-    run(&helper, |command| {
+    run(helper, |command| {
         command.arg("merge");
         video.args(command);
         audio.args(command);
@@ -388,8 +439,14 @@ fn export(audio: ExportClip, video: ExportClip, destination: PathBuf, helper: Pa
     pending.save(&output)
 }
 
+#[derive(Serialize)]
+pub struct SavedMerge {
+    path: String,
+    recording: Recording,
+}
+
 #[tauri::command]
-pub async fn bandroom_merge(audio: Clip, video: Clip, format: String, window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<Option<String>, String> {
+pub async fn bandroom_merge(audio: Clip, video: Clip, format: String, window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<Option<SavedMerge>, String> {
     workshop(&window)?;
     if store.exporting.swap(true, Ordering::AcqRel) {
         return Err("A merge is already running.".into());
@@ -406,9 +463,42 @@ pub async fn bandroom_merge(audio: Clip, video: Clip, format: String, window: We
     let Some(destination) = choose_output(&app, &window, "Save merged video", label, extension, "Merged clip")? else {
         return Ok(None);
     };
+    let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
-        export(audio, video, destination, tools.join("WorkshopMerge")).map(Some)
+        let address = store.preview_address().map_err(|e| e.to_string())?;
+        let helper = tools.join("WorkshopMerge");
+        let path = export(audio, video, destination.clone(), &helper)?;
+        let recording = register(destination, address, &helper, &store).map_err(|error| format!("Saved {path}. The preview could not load: {error}"))?;
+        Ok(Some(SavedMerge { path, recording }))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn bandroom_merge_for_effects(audio: Clip, video: Clip, window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<Recording, String> {
+    workshop(&window)?;
+    if store.exporting.swap(true, Ordering::AcqRel) {
+        return Err("A merge is already running.".into());
+    }
+    let guard = ExportGuard(store.exporting.clone());
+    let tools = tools(&app)?;
+    let audio = audio.resolve(&store, &tools, "audio")?;
+    let video = video.resolve(&store, &tools, "video")?;
+    let store = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
+        let address = store.preview_address().map_err(|e| e.to_string())?;
+        let directory = store.clip_directory().map_err(|e| e.to_string())?;
+        let destination = directory.join(format!("merge-{}.mp4", token().map_err(|e| e.to_string())?));
+        let helper = tools.join("WorkshopMerge");
+        export(audio, video, destination.clone(), &helper)?;
+        let registered = register(destination.clone(), address, &helper, &store);
+        if registered.is_err() {
+            let _ = fs::remove_file(destination);
+        }
+        registered
     })
     .await
     .map_err(|error| error.to_string())?

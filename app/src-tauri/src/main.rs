@@ -47,7 +47,10 @@ macro_rules! commands {
             bandroom::bandroom_audio,
             bandroom::bandroom_frame,
             workshop_media::bandroom_pick_recordings,
+            workshop_media::bandroom_pick_effects_video,
+            workshop_media::bandroom_clip_artwork,
             workshop_media::bandroom_merge,
+            workshop_media::bandroom_merge_for_effects,
             workshop_media::bandroom_cut_clip,
             workshop_media::bandroom_export_clip,
             workshop_media::bandroom_overlay_begin,
@@ -218,8 +221,8 @@ fn main() {
             app.get_webview_window("main").expect("main window").show()?;
             #[cfg(target_os = "macos")]
             {
-                // The window starts hidden (`tauri.conf.json`): shown here, or
-                // headless, drawn where no display shows it.
+                // Keep the controls window hidden until Workshop opens it. The
+                // bench uses its surface for rendering the embedded preview.
                 let window = app.get_webview_window("main").expect("main window");
                 dev::size(&window);
                 dev::frost(&window);
@@ -232,9 +235,6 @@ fn main() {
                             dev::park(mtm, &*(webview.ns_window() as *const objc2_app_kit::NSWindow));
                         }
                     })?;
-                } else {
-                    window.show()?;
-                    window.set_focus()?;
                 }
                 let instance = wgpu::Instance::default();
                 let surface = unsafe { bench::view::create(window.ns_window()?, &instance) };
@@ -268,7 +268,7 @@ fn main() {
     }
     #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
     app.run(|app, event| match event {
-        // ⌘W hides the window instead of closing it (the bench draws in it), and the Dock brings it back.
+        // ⌘W hides the controls window so the bench can keep rendering.
         #[cfg(target_os = "macos")]
         tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::CloseRequested { api, .. }, .. } if label == "main" => {
             api.prevent_close();
@@ -287,7 +287,8 @@ fn main() {
         }
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Reopen { .. } => {
-            if let Some(w) = app.get_webview_window(bandroom::LABEL).or_else(|| app.get_webview_window("main")) {
+            if let Some(w) = app.get_webview_window(bandroom::LABEL) {
+                let _ = w.unminimize();
                 let _ = w.show();
                 let _ = w.set_focus();
             }

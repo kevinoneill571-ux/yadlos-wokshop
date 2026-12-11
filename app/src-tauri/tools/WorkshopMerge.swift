@@ -1,5 +1,7 @@
 import AVFoundation
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 private struct Failure: LocalizedError {
     let errorDescription: String?
@@ -20,7 +22,7 @@ private struct Clip {
         }
         self.url = URL(fileURLWithPath: path)
         self.start = CMTime(seconds: lower, preferredTimescale: 60000)
-        self.duration = CMTime(seconds: upper - lower, preferredTimescale: 60000)
+        self.duration = CMTime(seconds: upper, preferredTimescale: 60000) - self.start
         self.loop = loop == "1"
     }
 }
@@ -52,6 +54,130 @@ private func probe(_ path: String) async throws {
     print(String(decoding: try JSONSerialization.data(withJSONObject: info), as: UTF8.self))
 }
 
+private func readPeaks(asset: AVAsset, track: AVAssetTrack, range: CMTimeRange,
+                       timelineStart: Double, binSeconds: Double, into peaks: inout [Float]) throws {
+    guard range.duration > .zero else { return }
+    let reader = try AVAssetReader(asset: asset)
+    reader.timeRange = range
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+        AVFormatIDKey: kAudioFormatLinearPCM,
+        AVLinearPCMBitDepthKey: 16,
+        AVLinearPCMIsFloatKey: false,
+        AVLinearPCMIsBigEndianKey: false,
+        AVLinearPCMIsNonInterleaved: false
+    ])
+    guard reader.canAdd(output) else { throw Failure("Could not read the clip’s audio.") }
+    reader.add(output)
+    guard reader.startReading() else { throw reader.error ?? Failure("Could not read the clip’s audio.") }
+    var pcm: [Int16] = []
+    while let sample = output.copyNextSampleBuffer() {
+        guard let data = sample.dataBuffer, let format = sample.formatDescription,
+              let stream = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee,
+              stream.mSampleRate > 0, stream.mChannelsPerFrame > 0 else { continue }
+        let bytes = CMBlockBufferGetDataLength(data)
+        let count = bytes / MemoryLayout<Int16>.size
+        guard count > 0, bytes.isMultiple(of: MemoryLayout<Int16>.size) else { continue }
+        if pcm.count < count { pcm = [Int16](repeating: 0, count: count) }
+        let copied = pcm.withUnsafeMutableBytes { buffer in
+            CMBlockBufferCopyDataBytes(data, atOffset: 0, dataLength: bytes, destination: buffer.baseAddress!)
+        }
+        guard copied == noErr else { throw Failure("Could not read waveform samples.") }
+        let sampleStart = sample.presentationTimeStamp.seconds
+        guard sampleStart.isFinite else { continue }
+        let channels = Int(stream.mChannelsPerFrame)
+        for index in stride(from: 0, to: count - channels + 1, by: channels) {
+            let seconds = sampleStart - timelineStart + Double(index / channels) / stream.mSampleRate
+            guard seconds >= 0 else { continue }
+            guard seconds < Double(peaks.count) * binSeconds else { break }
+            let bin = Int(seconds / binSeconds)
+            guard bin < peaks.count else { break }
+            for channel in 0..<channels {
+                let amplitude = Float(abs(Int(pcm[index + channel]))) / 32768
+                peaks[bin] = max(peaks[bin], amplitude)
+            }
+        }
+    }
+    if reader.status == .failed { throw reader.error ?? Failure("Could not finish the waveform.") }
+}
+
+private func waveform(_ clip: Clip) async throws {
+    let asset = media(clip.url.path)
+    guard let track = try await asset.loadTracks(withMediaType: .audio).first else { throw Failure("This clip has no audio track.") }
+    let available = try await track.load(.timeRange)
+    let length = clip.duration.seconds
+    let binCount = 120
+    let binSeconds = length / Double(binCount)
+    guard binSeconds > 0, available.duration > .zero else { throw Failure("This clip has no readable audio range.") }
+    var peaks = [Float](repeating: 0, count: binCount)
+    if clip.loop {
+        let period = available.duration.seconds
+        var loop = [Float](repeating: 0, count: 512)
+        try readPeaks(asset:asset, track:track, range:available, timelineStart:available.start.seconds, binSeconds:period / Double(loop.count), into:&loop)
+        let steps = min(loop.count,Int(ceil(binSeconds / period * Double(loop.count))) + 1)
+        for bin in peaks.indices {
+            let offset = (clip.start.seconds + Double(bin) * binSeconds).truncatingRemainder(dividingBy: period)
+            let first = Int(offset / period * Double(loop.count))
+            for step in 0..<steps { peaks[bin] = max(peaks[bin], loop[(first + step) % loop.count]) }
+        }
+    } else if length <= 120 {
+        let range = CMTimeRangeGetIntersection(available, otherRange: CMTimeRange(start: clip.start, duration: clip.duration))
+        try readPeaks(asset:asset, track:track, range:range, timelineStart:clip.start.seconds, binSeconds:binSeconds, into:&peaks)
+    } else {
+        // Bound decoding time for long recordings by sampling inside each displayed bin.
+        let sampleLength = min(binSeconds, 0.25)
+        var sample = [Float](repeating: 0, count: 1)
+        for bin in peaks.indices {
+            let start = clip.start.seconds + (Double(bin) + 0.5) * binSeconds - sampleLength / 2
+            let requested = CMTimeRange(start: CMTime(seconds:start, preferredTimescale:60000), duration: CMTime(seconds:sampleLength, preferredTimescale:60000))
+            let range = CMTimeRangeGetIntersection(available, otherRange: requested)
+            sample[0] = 0
+            try readPeaks(asset:asset, track:track, range:range, timelineStart:start, binSeconds:sampleLength, into:&sample)
+            peaks[bin] = sample[0]
+        }
+    }
+    print(String(decoding: try JSONEncoder().encode(["peaks":peaks]), as: UTF8.self))
+}
+
+private func filmstrip(_ clip: Clip) async throws {
+    let asset = media(clip.url.path)
+    guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw Failure("This clip has no video track.") }
+    let range = try await track.load(.timeRange)
+    let count = 12
+    let period = range.duration.seconds
+    guard period.isFinite, period > 0 else { throw Failure("This clip has no readable video range.") }
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = true
+    generator.maximumSize = CGSize(width: 176,height: 100)
+    let tolerance = CMTime(seconds: min(0.1, clip.duration.seconds / Double(count * 2)), preferredTimescale: 60000)
+    generator.requestedTimeToleranceBefore = tolerance
+    generator.requestedTimeToleranceAfter = tolerance
+    var frames: [String?] = []
+    for index in 0..<count {
+        let position = clip.start.seconds + (Double(index) + 0.5) * clip.duration.seconds / Double(count)
+        let seconds = clip.loop ? range.start.seconds + position.truncatingRemainder(dividingBy: period) : position
+        let requested = CMTime(seconds: seconds,preferredTimescale: 60000)
+        do {
+            let frame: CGImage
+            if #available(macOS 13.0, *) {
+                frame = try await generator.image(at: requested).image
+            } else {
+                frame = try generator.copyCGImage(at: requested, actualTime: nil)
+            }
+            let data = NSMutableData()
+            guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else {
+                frames.append(nil)
+                continue
+            }
+            CGImageDestinationAddImage(destination, frame, [kCGImageDestinationLossyCompressionQuality: 0.72] as CFDictionary)
+            frames.append(CGImageDestinationFinalize(destination) ? (data as Data).base64EncodedString() : nil)
+        } catch {
+            frames.append(nil)
+        }
+    }
+    guard frames.contains(where: { $0 != nil }) else { throw Failure("Could not read thumbnails for this clip.") }
+    print(String(decoding: try JSONEncoder().encode(["frames":frames]), as: UTF8.self))
+}
+
 @discardableResult
 private func insert(_ clip: Clip, source: AVAssetTrack, destination: AVMutableCompositionTrack, limit: CMTime, preserveOffset: Bool = false) async throws -> CMTime {
     let available = try await source.load(.timeRange)
@@ -63,8 +189,9 @@ private func insert(_ clip: Clip, source: AVAssetTrack, destination: AVMutableCo
         let end = CMTimeMinimum(CMTimeRangeGetEnd(available),clip.start + requested)
         guard end > start else { throw Failure("The selected range falls outside the original file.") }
         let length = end - start
-        try destination.insertTimeRange(CMTimeRange(start:start,duration:length),of:source,at:preserveOffset ? start - clip.start : .zero)
-        return length
+        let outputStart = preserveOffset ? start - clip.start : .zero
+        try destination.insertTimeRange(CMTimeRange(start:start,duration:length),of:source,at:outputStart)
+        return outputStart + length
     }
 
     let offset = CMTime(seconds: clip.start.seconds.truncatingRemainder(dividingBy:available.duration.seconds),preferredTimescale:60000)
@@ -90,11 +217,56 @@ private func merge(_ video: Clip, _ audio: Clip, output: URL) async throws {
           let newAudio = result.addMutableTrack(withMediaType:.audio,preferredTrackID:kCMPersistentTrackID_Invalid) else {
         throw Failure("Could not create the export tracks.")
     }
-    let duration = try await insert(video,source:picture,destination:newVideo,limit:video.duration)
-    newVideo.preferredTransform = try await picture.load(.preferredTransform)
-    try await insert(audio,source:sound,destination:newAudio,limit:duration)
+    // Each selected In point is time zero on its own output track.
+    let videoDuration = try await insert(video,source:picture,destination:newVideo,limit:video.duration,preserveOffset:true)
+    let audioDuration = try await insert(audio,source:sound,destination:newAudio,limit:audio.duration,preserveOffset:true)
+    let duration = CMTimeMaximum(videoDuration,audioDuration)
+    let transform = try await picture.load(.preferredTransform)
+    var videoComposition: AVVideoComposition?
+    if videoDuration < duration {
+        videoComposition = try await composeBlackTail(in:result,source:picture,track:newVideo,transform:transform,videoEnd:videoDuration,end:duration)
+    } else {
+        newVideo.preferredTransform = transform
+    }
+    if audioDuration < duration {
+        newAudio.insertEmptyTimeRange(CMTimeRange(start:audioDuration,end:duration))
+    }
     let type: AVFileType = output.pathExtension.lowercased() == "mov" ? .mov : .mp4
-    try await writeVideo(result, output: output, duration: duration, type: type)
+    try await writeVideo(result, output: output, duration: duration, type: type, videoComposition: videoComposition)
+}
+
+private func composeBlackTail(in asset: AVMutableComposition, source: AVAssetTrack, track: AVMutableCompositionTrack, transform: CGAffineTransform,
+                              videoEnd: CMTime, end: CMTime) async throws -> AVVideoComposition {
+    let bounds = CGRect(origin: .zero, size: try await source.load(.naturalSize)).applying(transform)
+    let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: track)
+    layer.setTransform(transform.concatenating(CGAffineTransform(translationX: -bounds.minX, y: -bounds.minY)), at: .zero)
+    let picture = AVMutableVideoCompositionInstruction()
+    picture.timeRange = CMTimeRange(start: .zero, end: videoEnd)
+    picture.layerInstructions = [layer]
+
+    // Encode a real picture in the tail so players can seek there and display black.
+    let blackURL = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().appendingPathComponent("sample-black.mp4")
+    let blackAsset = media(blackURL.path)
+    guard let blackSource = try await blackAsset.loadTracks(withMediaType: .video).first,
+          let blackTrack = asset.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+        throw Failure("Could not prepare the audio-only ending.")
+    }
+    let blackRange = try await blackSource.load(.timeRange)
+    try blackTrack.insertTimeRange(blackRange, of: blackSource, at: videoEnd)
+    blackTrack.scaleTimeRange(CMTimeRange(start: videoEnd, duration: blackRange.duration), toDuration: end - videoEnd)
+    let blackSize = try await blackSource.load(.naturalSize)
+    let blackLayer = AVMutableVideoCompositionLayerInstruction(assetTrack: blackTrack)
+    blackLayer.setTransform(CGAffineTransform(scaleX: bounds.width / blackSize.width, y: bounds.height / blackSize.height), at: videoEnd)
+    let tail = AVMutableVideoCompositionInstruction()
+    tail.timeRange = CMTimeRange(start: videoEnd, end: end)
+    tail.layerInstructions = [blackLayer]
+
+    let composition = AVMutableVideoComposition()
+    composition.renderSize = bounds.size
+    let fps = try await source.load(.nominalFrameRate)
+    composition.frameDuration = CMTime(seconds: fps > 0 ? 1 / Double(fps) : 1.0 / 30, preferredTimescale: 60000)
+    composition.instructions = [picture, tail]
+    return composition
 }
 
 private func cutVideo(_ clip: Clip, output: URL) async throws {
@@ -118,11 +290,12 @@ private func cutVideo(_ clip: Clip, output: URL) async throws {
     try await writeVideo(composition, output: output, duration: duration, type: .mp4)
 }
 
-private func writeVideo(_ asset: AVAsset, output: URL, duration: CMTime, type: AVFileType) async throws {
+private func writeVideo(_ asset: AVAsset, output: URL, duration: CMTime, type: AVFileType, videoComposition: AVVideoComposition? = nil) async throws {
     guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality),
           exporter.supportedFileTypes.contains(type) else {
         throw Failure("The selected video could not be encoded in this format.")
     }
+    exporter.videoComposition = videoComposition
     try await write(exporter, output: output, duration: duration, fileType: type)
 }
 
@@ -186,6 +359,10 @@ private struct Main {
             switch (args.first,args.count) {
             case ("probe",2):
                 try await probe(args[1])
+            case ("waveform",5):
+                try await waveform(Clip(path:args[1], start:args[2], end:args[3], loop:args[4]))
+            case ("filmstrip",5):
+                try await filmstrip(Clip(path:args[1], start:args[2], end:args[3], loop:args[4]))
             case ("finalize",4):
                 try await finalize(args[1],requested:args[2],output:URL(fileURLWithPath:args[3]))
             case ("cut-audio",6):

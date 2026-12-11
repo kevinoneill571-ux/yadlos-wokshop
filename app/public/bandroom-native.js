@@ -198,7 +198,10 @@
         cutClip: (clip,name,kind) => invoke('bandroom_cut_clip',{clip,name,kind}),
         exportClip: (clip,name,kind) => invoke('bandroom_export_clip',{clip,name,kind}),
         pickRecordings: () => invoke('bandroom_pick_recordings'),
-        merge: (video,audio,format) => invoke('bandroom_merge',{video,audio,format})
+        pickEffectsVideo: () => invoke('bandroom_pick_effects_video'),
+        clipArtwork: (clip,kind) => invoke('bandroom_clip_artwork',{clip,kind}),
+        merge: (video,audio,format) => invoke('bandroom_merge',{video,audio,format}),
+        mergeForEffects: (video,audio) => invoke('bandroom_merge_for_effects',{video,audio})
       };
     }
   };

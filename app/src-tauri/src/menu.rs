@@ -62,14 +62,12 @@ pub fn install<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
         ],
     )?;
     let workshop = MenuItem::with_id(h, "workshop-window", crate::bandroom::NAME, true, None::<&str>)?;
-    let effects = MenuItem::with_id(h, "effects-window", "Visual Flow Controls", true, None::<&str>)?;
     let window = Submenu::with_items(
         h,
         "Window",
         true,
         &[
             &workshop,
-            &effects,
             &PredefinedMenuItem::separator(h)?,
             &PredefinedMenuItem::minimize(h, None)?,
             &PredefinedMenuItem::maximize(h, None)?,
@@ -80,13 +78,8 @@ pub fn install<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
     app.set_menu(Menu::with_items(h, &[&app_menu, &edit, &window])?)?;
     app.on_menu_event(|app, event| {
         let id = event.id().as_ref();
-        let target = match id {
-            "workshop-window" => Some(crate::bandroom::LABEL),
-            "effects-window" => Some("main"),
-            _ => None,
-        };
-        if let Some(label) = target {
-            if let Some(window) = app.get_webview_window(label) {
+        if id == "workshop-window" {
+            if let Some(window) = app.get_webview_window(crate::bandroom::LABEL) {
                 let _ = window.show();
                 let _ = window.unminimize();
                 let _ = window.set_focus();

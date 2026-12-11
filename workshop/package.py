@@ -91,6 +91,7 @@ def package():
     ], check=True)
     for name, filename in {
         'sample-video.mp4': 'sample-video.mp4',
+        'sample-black.mp4': 'black-preview.mp4',
         'sample-board.wav': 'board-preview.wav'
     }.items():
         shutil.copy2(WORKSHOP / 'samples' / filename, tools / name)
