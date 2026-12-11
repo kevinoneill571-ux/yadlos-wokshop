@@ -35,6 +35,7 @@ mod testsound;
 mod tune;
 mod updater;
 mod userlib;
+mod workshop_dig;
 mod workshop_media;
 
 /// The page's commands: the player's, then `lab`'s (the editor's, from
@@ -48,6 +49,9 @@ macro_rules! commands {
             bandroom::bandroom_frame,
             workshop_media::bandroom_pick_recordings,
             workshop_media::bandroom_pick_effects_video,
+            workshop_dig::bandroom_dig_open,
+            workshop_dig::bandroom_dig_clip,
+            workshop_dig::bandroom_dig_open_link,
             workshop_media::bandroom_clip_artwork,
             workshop_media::bandroom_merge,
             workshop_media::bandroom_merge_for_effects,
@@ -195,6 +199,7 @@ fn main() {
     let mut app = builder
         .manage(App { bench: Mutex::new(None), ring: listen::ring(), listening: Mutex::new(None), audio: Default::default(), library, seed: AtomicU64::new(1) })
         .manage(workshop_media::MediaStore::default())
+        .manage(workshop_dig::DigHost::default())
         .manage(deck)
         .manage(userlib::Store::open(userlib::default_file()))
         .register_asynchronous_uri_scheme_protocol(catalog::SCHEME, |ctx, request, responder| {
@@ -280,7 +285,10 @@ fn main() {
             api.prevent_close();
             app.exit(0);
         }
-        tauri::RunEvent::Exit => app.state::<workshop_media::MediaStore>().close_session(),
+        tauri::RunEvent::Exit => {
+            app.state::<workshop_dig::DigHost>().close();
+            app.state::<workshop_media::MediaStore>().close_session();
+        }
         tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == bandroom::LABEL => {
             app.state::<App>().send(bench::Cmd::WorkshopAudioMode(false));
             app.state::<workshop_media::MediaStore>().close_overlay();

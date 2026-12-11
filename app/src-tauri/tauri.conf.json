@@ -52,7 +52,8 @@
       "icons/icon.png"
     ],
     "resources": {
-      "presets/starter/": "presets/starter/"
+      "presets/starter/": "presets/starter/",
+      "../../workshop/crate-digger/": "crate-digger/"
     },
     "macOS": {
       "minimumSystemVersion": "12.0",

@@ -47,7 +47,7 @@ impl MediaStore {
         self.session_clips.lock().unwrap().take();
     }
 
-    fn clip_directory(&self) -> io::Result<PathBuf> {
+    pub(crate) fn clip_directory(&self) -> io::Result<PathBuf> {
         let mut clips = self.session_clips.lock().unwrap();
         if let Some(directory) = clips.as_ref() {
             return Ok(directory.0.clone());
@@ -56,6 +56,32 @@ impl MediaStore {
         fs::create_dir(&path)?;
         *clips = Some(Scratch(path.clone()));
         Ok(path)
+    }
+
+    pub(crate) fn import_dig_clip(&self, staged: PathBuf, title: &str, app: &AppHandle) -> Result<Recording, String> {
+        if !fs::symlink_metadata(&staged).is_ok_and(|metadata| metadata.is_file()) {
+            return Err("This audio selection is no longer available.".into());
+        }
+        let mut title: String = title.chars().filter(|ch| !ch.is_control()).map(|ch| if matches!(ch, '/' | ':' | '\\') { '-' } else { ch }).take(220).collect();
+        title.truncate(title.floor_char_boundary(220));
+        let name = clip_name(title.trim_start_matches(['.', ' ']), "wav").unwrap_or_else(|_| "Crate Digger clip".into());
+        let directory = self.clip_directory().map_err(|error| error.to_string())?.join(token().map_err(|error| error.to_string())?);
+        let address = self.preview_address().map_err(|error| error.to_string())?;
+        let helper = tools(app)?.join("WorkshopMerge");
+        fs::create_dir(&directory).map_err(|error| error.to_string())?;
+        let destination = directory.join(format!("{name}.wav"));
+        let saved = fs::rename(staged, &destination).map_err(|error| error.to_string()).and_then(|_| register(destination, address, &helper, self)).and_then(|recording| {
+            if recording.kind == "audio" {
+                Ok(recording)
+            } else {
+                self.sources.lock().unwrap().remove(&recording.token);
+                Err("The selection did not contain an audio clip.".into())
+            }
+        });
+        if saved.is_err() {
+            let _ = fs::remove_dir_all(directory);
+        }
+        saved
     }
 
     fn source(&self, key: &str) -> Option<Source> {
@@ -96,7 +122,7 @@ impl MediaStore {
     }
 }
 
-fn token() -> io::Result<String> {
+pub(crate) fn token() -> io::Result<String> {
     let mut bytes = [0u8; 16];
     File::open("/dev/urandom")?.read_exact(&mut bytes)?;
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
@@ -317,6 +343,7 @@ pub struct Clip {
     end: f64,
 }
 
+#[derive(Serialize)]
 struct ExportClip {
     path: PathBuf,
     start: f64,
@@ -336,6 +363,13 @@ impl Clip {
         };
         let path = if let Some(file) = sample { tools.join(file) } else { store.source(&self.token).ok_or_else(|| format!("Open the original {kind} file in the library first."))?.path };
         Ok(ExportClip { path, start: self.start, end: self.end, sample: sample.is_some() })
+    }
+
+    fn resolve_track(clips: Vec<Self>, store: &MediaStore, tools: &Path, kind: &str) -> Result<Vec<ExportClip>, String> {
+        if clips.is_empty() {
+            return Err(format!("Add at least one {kind} clip to Merge."));
+        }
+        clips.into_iter().map(|clip| clip.resolve(store, tools, kind)).collect()
     }
 }
 
@@ -421,20 +455,26 @@ impl PendingOutput {
     }
 }
 
-fn export(audio: ExportClip, video: ExportClip, destination: PathBuf, helper: &Path) -> Result<String, String> {
+#[derive(Serialize)]
+struct MergePlan<'a> {
+    audio: &'a [ExportClip],
+    video: &'a [ExportClip],
+}
+
+fn export(audio: &[ExportClip], video: &[ExportClip], destination: PathBuf, helper: &Path) -> Result<String, String> {
     if let Ok(original) = fs::canonicalize(&destination) {
-        if original == video.path || original == audio.path {
+        if video.iter().chain(audio).any(|clip| original == clip.path) {
             return Err("Choose a different name to preserve the original recordings.".into());
         }
     }
     let extension = destination.extension().ok_or("Missing video format.")?.to_owned();
     let pending = PendingOutput::new(destination)?;
     let output = pending.scratch.0.join(Path::new("merge").with_extension(extension));
+    let manifest = pending.scratch.0.join("merge.json");
+    let plan = serde_json::to_vec(&MergePlan { audio, video }).map_err(|error| error.to_string())?;
+    fs::write(&manifest, plan).map_err(|error| error.to_string())?;
     run(helper, |command| {
-        command.arg("merge");
-        video.args(command);
-        audio.args(command);
-        command.arg(&output);
+        command.arg("merge-plan").arg(&manifest).arg(&output);
     })?;
     pending.save(&output)
 }
@@ -446,15 +486,15 @@ pub struct SavedMerge {
 }
 
 #[tauri::command]
-pub async fn bandroom_merge(audio: Clip, video: Clip, format: String, window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<Option<SavedMerge>, String> {
+pub async fn bandroom_merge(audio: Vec<Clip>, video: Vec<Clip>, format: String, window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<Option<SavedMerge>, String> {
     workshop(&window)?;
     if store.exporting.swap(true, Ordering::AcqRel) {
         return Err("A merge is already running.".into());
     }
     let guard = ExportGuard(store.exporting.clone());
     let tools = tools(&app)?;
-    let audio = audio.resolve(&store, &tools, "audio")?;
-    let video = video.resolve(&store, &tools, "video")?;
+    let audio = Clip::resolve_track(audio, &store, &tools, "audio")?;
+    let video = Clip::resolve_track(video, &store, &tools, "video")?;
     let (label, extension) = match format.as_str() {
         "mp4" => ("MP4 video", "mp4"),
         "mov" => ("QuickTime video", "mov"),
@@ -468,7 +508,7 @@ pub async fn bandroom_merge(audio: Clip, video: Clip, format: String, window: We
         let _guard = guard;
         let address = store.preview_address().map_err(|e| e.to_string())?;
         let helper = tools.join("WorkshopMerge");
-        let path = export(audio, video, destination.clone(), &helper)?;
+        let path = export(&audio, &video, destination.clone(), &helper)?;
         let recording = register(destination, address, &helper, &store).map_err(|error| format!("Saved {path}. The preview could not load: {error}"))?;
         Ok(Some(SavedMerge { path, recording }))
     })
@@ -477,15 +517,15 @@ pub async fn bandroom_merge(audio: Clip, video: Clip, format: String, window: We
 }
 
 #[tauri::command]
-pub async fn bandroom_merge_for_effects(audio: Clip, video: Clip, window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<Recording, String> {
+pub async fn bandroom_merge_for_effects(audio: Vec<Clip>, video: Vec<Clip>, window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<Recording, String> {
     workshop(&window)?;
     if store.exporting.swap(true, Ordering::AcqRel) {
         return Err("A merge is already running.".into());
     }
     let guard = ExportGuard(store.exporting.clone());
     let tools = tools(&app)?;
-    let audio = audio.resolve(&store, &tools, "audio")?;
-    let video = video.resolve(&store, &tools, "video")?;
+    let audio = Clip::resolve_track(audio, &store, &tools, "audio")?;
+    let video = Clip::resolve_track(video, &store, &tools, "video")?;
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
@@ -493,7 +533,7 @@ pub async fn bandroom_merge_for_effects(audio: Clip, video: Clip, window: Webvie
         let directory = store.clip_directory().map_err(|e| e.to_string())?;
         let destination = directory.join(format!("merge-{}.mp4", token().map_err(|e| e.to_string())?));
         let helper = tools.join("WorkshopMerge");
-        export(audio, video, destination.clone(), &helper)?;
+        export(&audio, &video, destination.clone(), &helper)?;
         let registered = register(destination.clone(), address, &helper, &store);
         if registered.is_err() {
             let _ = fs::remove_file(destination);

@@ -179,7 +179,7 @@ private func filmstrip(_ clip: Clip) async throws {
 }
 
 @discardableResult
-private func insert(_ clip: Clip, source: AVAssetTrack, destination: AVMutableCompositionTrack, limit: CMTime, preserveOffset: Bool = false) async throws -> CMTime {
+private func insert(_ clip: Clip, source: AVAssetTrack, destination: AVMutableCompositionTrack, limit: CMTime, preserveOffset: Bool = false, at position: CMTime = .zero) async throws -> CMTime {
     let available = try await source.load(.timeRange)
     guard available.duration.isNumeric, available.duration > .zero else { throw Failure("A selected track has no playable media.") }
     let requested = CMTimeMinimum(clip.duration,limit)
@@ -190,7 +190,7 @@ private func insert(_ clip: Clip, source: AVAssetTrack, destination: AVMutableCo
         guard end > start else { throw Failure("The selected range falls outside the original file.") }
         let length = end - start
         let outputStart = preserveOffset ? start - clip.start : .zero
-        try destination.insertTimeRange(CMTimeRange(start:start,duration:length),of:source,at:outputStart)
+        try destination.insertTimeRange(CMTimeRange(start:start,duration:length),of:source,at:position + outputStart)
         return outputStart + length
     }
 
@@ -200,73 +200,122 @@ private func insert(_ clip: Clip, source: AVAssetTrack, destination: AVMutableCo
     while cursor < requested {
         let length = CMTimeMinimum(requested - cursor,CMTimeRangeGetEnd(available) - start)
         guard length > .zero else { throw Failure("Sample media is too short to loop.") }
-        try destination.insertTimeRange(CMTimeRange(start:start,duration:length),of:source,at:cursor)
+        try destination.insertTimeRange(CMTimeRange(start:start,duration:length),of:source,at:position + cursor)
         cursor = cursor + length
         start = available.start
     }
     return cursor
 }
 
-private func merge(_ video: Clip, _ audio: Clip, output: URL) async throws {
-    let videoAsset = media(video.url.path)
-    let audioAsset = media(audio.url.path)
-    guard let picture = try await videoAsset.loadTracks(withMediaType:.video).first else { throw Failure("The selected video file has no video track.") }
-    guard let sound = try await audioAsset.loadTracks(withMediaType:.audio).first else { throw Failure("The selected audio file has no audio track.") }
+private struct MergePlan: Decodable {
+    struct Selection: Decodable {
+        let path: String
+        let start: Double
+        let end: Double
+        let sample: Bool
+
+        func clip() throws -> Clip {
+            try Clip(path: path, start: String(start), end: String(end), loop: sample ? "1" : "0")
+        }
+    }
+
+    let video: [Selection]
+    let audio: [Selection]
+}
+
+private func merge(_ videos: [Clip], _ sounds: [Clip], output: URL) async throws {
+    guard !videos.isEmpty, !sounds.isEmpty else { throw Failure("Add both audio and video clips to Merge.") }
     let result = AVMutableComposition()
-    guard let newVideo = result.addMutableTrack(withMediaType:.video,preferredTrackID:kCMPersistentTrackID_Invalid),
-          let newAudio = result.addMutableTrack(withMediaType:.audio,preferredTrackID:kCMPersistentTrackID_Invalid) else {
+    guard let newVideo = result.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
+          let newAudio = result.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
         throw Failure("Could not create the export tracks.")
     }
-    // Each selected In point is time zero on its own output track.
-    let videoDuration = try await insert(video,source:picture,destination:newVideo,limit:video.duration,preserveOffset:true)
-    let audioDuration = try await insert(audio,source:sound,destination:newAudio,limit:audio.duration,preserveOffset:true)
-    let duration = CMTimeMaximum(videoDuration,audioDuration)
-    let transform = try await picture.load(.preferredTransform)
-    var videoComposition: AVVideoComposition?
-    if videoDuration < duration {
-        videoComposition = try await composeBlackTail(in:result,source:picture,track:newVideo,transform:transform,videoEnd:videoDuration,end:duration)
-    } else {
-        newVideo.preferredTransform = transform
+
+    var videoEnd = CMTime.zero
+    var canvas = CGSize.zero
+    var fps: Float = 0
+    var instructions: [AVVideoCompositionInstruction] = []
+    for (index, clip) in videos.enumerated() {
+        let asset = media(clip.url.path)
+        guard let picture = try await asset.loadTracks(withMediaType: .video).first else {
+            throw Failure("The selected video file has no video track.")
+        }
+        let transform = try await picture.load(.preferredTransform)
+        let bounds = CGRect(origin: .zero, size: try await picture.load(.naturalSize)).applying(transform)
+        guard bounds.width > 0, bounds.height > 0 else { throw Failure("A video clip has no visible picture.") }
+        if index == 0 {
+            canvas = bounds.size
+            fps = try await picture.load(.nominalFrameRate)
+            if videos.count == 1 { newVideo.preferredTransform = transform }
+        }
+        let length = try await insert(clip, source: picture, destination: newVideo, limit: clip.duration, preserveOffset: index == 0, at: videoEnd)
+        let scale = min(canvas.width / bounds.width, canvas.height / bounds.height)
+        let centerX = (canvas.width - bounds.width * scale) / 2
+        let centerY = (canvas.height - bounds.height * scale) / 2
+        let placed = transform
+            .concatenating(CGAffineTransform(translationX: -bounds.minX, y: -bounds.minY))
+            .concatenating(CGAffineTransform(scaleX: scale, y: scale))
+            .concatenating(CGAffineTransform(translationX: centerX, y: centerY))
+        instructions.append(pictureInstruction(newVideo, transform: placed, start: videoEnd, duration: length))
+        videoEnd = videoEnd + length
     }
-    if audioDuration < duration {
-        newAudio.insertEmptyTimeRange(CMTimeRange(start:audioDuration,end:duration))
+
+    var audioEnd = CMTime.zero
+    for (index, clip) in sounds.enumerated() {
+        let asset = media(clip.url.path)
+        guard let sound = try await asset.loadTracks(withMediaType: .audio).first else {
+            throw Failure("The selected audio file has no audio track.")
+        }
+        let length = try await insert(clip, source: sound, destination: newAudio, limit: clip.duration, preserveOffset: index == 0, at: audioEnd)
+        audioEnd = audioEnd + length
+    }
+
+    let duration = CMTimeMaximum(videoEnd, audioEnd)
+    var videoComposition: AVVideoComposition?
+    if videoEnd < duration {
+        let tail = try await blackTailInstruction(in: result, size: canvas, start: videoEnd, duration: duration - videoEnd)
+        instructions.append(tail)
+    }
+    if instructions.count > 1 {
+        newVideo.preferredTransform = .identity
+        let composition = AVMutableVideoComposition()
+        composition.renderSize = canvas
+        composition.frameDuration = CMTime(seconds: fps > 0 ? 1 / Double(fps) : 1.0 / 30, preferredTimescale: 60000)
+        composition.instructions = instructions
+        videoComposition = composition
+    }
+    if audioEnd < duration {
+        newAudio.insertEmptyTimeRange(CMTimeRange(start: audioEnd, end: duration))
     }
     let type: AVFileType = output.pathExtension.lowercased() == "mov" ? .mov : .mp4
     try await writeVideo(result, output: output, duration: duration, type: type, videoComposition: videoComposition)
 }
 
-private func composeBlackTail(in asset: AVMutableComposition, source: AVAssetTrack, track: AVMutableCompositionTrack, transform: CGAffineTransform,
-                              videoEnd: CMTime, end: CMTime) async throws -> AVVideoComposition {
-    let bounds = CGRect(origin: .zero, size: try await source.load(.naturalSize)).applying(transform)
+private func pictureInstruction(_ track: AVMutableCompositionTrack, transform: CGAffineTransform, start: CMTime,
+                                duration: CMTime) -> AVVideoCompositionInstruction {
     let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: track)
-    layer.setTransform(transform.concatenating(CGAffineTransform(translationX: -bounds.minX, y: -bounds.minY)), at: .zero)
-    let picture = AVMutableVideoCompositionInstruction()
-    picture.timeRange = CMTimeRange(start: .zero, end: videoEnd)
-    picture.layerInstructions = [layer]
+    layer.setTransform(transform, at: start)
+    let instruction = AVMutableVideoCompositionInstruction()
+    instruction.timeRange = CMTimeRange(start: start, duration: duration)
+    instruction.layerInstructions = [layer]
+    return instruction
+}
 
-    // Encode a real picture in the tail so players can seek there and display black.
-    let blackURL = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().appendingPathComponent("sample-black.mp4")
-    let blackAsset = media(blackURL.path)
-    guard let blackSource = try await blackAsset.loadTracks(withMediaType: .video).first,
-          let blackTrack = asset.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+private func blackTailInstruction(in asset: AVMutableComposition, size: CGSize, start: CMTime,
+                                  duration: CMTime) async throws -> AVVideoCompositionInstruction {
+    // A real picture in the audio-only tail lets players seek there and show black.
+    let url = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().appendingPathComponent("sample-black.mp4")
+    let blackAsset = media(url.path)
+    guard let source = try await blackAsset.loadTracks(withMediaType: .video).first,
+          let track = asset.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
         throw Failure("Could not prepare the audio-only ending.")
     }
-    let blackRange = try await blackSource.load(.timeRange)
-    try blackTrack.insertTimeRange(blackRange, of: blackSource, at: videoEnd)
-    blackTrack.scaleTimeRange(CMTimeRange(start: videoEnd, duration: blackRange.duration), toDuration: end - videoEnd)
-    let blackSize = try await blackSource.load(.naturalSize)
-    let blackLayer = AVMutableVideoCompositionLayerInstruction(assetTrack: blackTrack)
-    blackLayer.setTransform(CGAffineTransform(scaleX: bounds.width / blackSize.width, y: bounds.height / blackSize.height), at: videoEnd)
-    let tail = AVMutableVideoCompositionInstruction()
-    tail.timeRange = CMTimeRange(start: videoEnd, end: end)
-    tail.layerInstructions = [blackLayer]
-
-    let composition = AVMutableVideoComposition()
-    composition.renderSize = bounds.size
-    let fps = try await source.load(.nominalFrameRate)
-    composition.frameDuration = CMTime(seconds: fps > 0 ? 1 / Double(fps) : 1.0 / 30, preferredTimescale: 60000)
-    composition.instructions = [picture, tail]
-    return composition
+    let range = try await source.load(.timeRange)
+    try track.insertTimeRange(range, of: source, at: start)
+    track.scaleTimeRange(CMTimeRange(start: start, duration: range.duration), toDuration: duration)
+    let blackSize = try await source.load(.naturalSize)
+    let transform = CGAffineTransform(scaleX: size.width / blackSize.width, y: size.height / blackSize.height)
+    return pictureInstruction(track, transform: transform, start: start, duration: duration)
 }
 
 private func cutVideo(_ clip: Clip, output: URL) async throws {
@@ -375,9 +424,12 @@ private struct Main {
                     output:URL(fileURLWithPath:args[5]))
             case ("merge",10):
                 try await merge(
-                    Clip(path:args[1], start:args[2], end:args[3], loop:args[4]),
-                    Clip(path:args[5], start:args[6], end:args[7], loop:args[8]),
+                    [Clip(path:args[1], start:args[2], end:args[3], loop:args[4])],
+                    [Clip(path:args[5], start:args[6], end:args[7], loop:args[8])],
                     output:URL(fileURLWithPath:args[9]))
+            case ("merge-plan",3):
+                let plan = try JSONDecoder().decode(MergePlan.self, from: Data(contentsOf: URL(fileURLWithPath: args[1])))
+                try await merge(plan.video.map { try $0.clip() }, plan.audio.map { try $0.clip() }, output: URL(fileURLWithPath: args[2]))
             default: throw Failure("Unknown media operation.")
             }
         } catch {

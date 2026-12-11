@@ -97,6 +97,7 @@ def package():
         shutil.copy2(WORKSHOP / 'samples' / filename, tools / name)
     subprocess.run(['/usr/bin/codesign', '--force', '--sign', '-', str(tools / 'WorkshopMerge')], check=True)
     shutil.copytree(PROJECT / 'presets/starter', resources / 'presets/starter', dirs_exist_ok=True)
+    shutil.copytree(WORKSHOP / 'crate-digger', resources / 'crate-digger', dirs_exist_ok=True)
     shutil.copy2(PROJECT / 'icons/icon.icns', resources / 'AppIcon.icns')
     shutil.copy2(SOURCE / 'LICENSE', resources / 'Visual Flow License.txt')
     props = plistlib.loads((PROJECT / 'Info.plist').read_bytes())
