@@ -43,7 +43,7 @@ desktop.write_text('''<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Yadlo's Wokshop</title>
 <style>
-:root{color-scheme:dark;background:#181416}
+:root{color-scheme:dark;background:#13102a}
 body{margin:0;padding:14px;box-sizing:border-box}
 #band-room{max-width:1320px;margin:0 auto}
 #band-room i[data-lucide] {font-style:normal}

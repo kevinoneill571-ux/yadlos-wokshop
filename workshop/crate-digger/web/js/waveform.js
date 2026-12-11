@@ -55,14 +55,17 @@ function drawWave(canvas, wave, view, sel, playhead) {
   const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const g = canvas.getContext('2d');
+  const colors = getComputedStyle(canvas);
+  const selected = colors.getPropertyValue('--ok').trim();
+  const unselected = colors.getPropertyValue('--line-strong').trim();
   g.clearRect(0, 0, w, h);
   const span = view.end - view.start;
   const xOf = (t) => (t - view.start) / span * w;
   // Selected region background.
   const sx = Math.max(0, xOf(sel.start)), ex = Math.min(w, xOf(sel.end));
-  if (ex > sx) { g.fillStyle = 'rgba(226,177,60,0.12)'; g.fillRect(sx, 0, ex - sx, h); }
+  if (ex > sx) { g.fillStyle = colors.getPropertyValue('--accent-soft').trim(); g.fillRect(sx, 0, ex - sx, h); }
   // Center line.
-  g.fillStyle = '#2E2E2E'; g.fillRect(0, h / 2, w, 1);
+  g.fillStyle = colors.getPropertyValue('--line').trim(); g.fillRect(0, h / 2, w, 1);
   if (wave) {
     const d = wave.data, mid = h / 2;
     // Scale to the loudest point so quiet records still fill the box.
@@ -76,17 +79,17 @@ function drawWave(canvas, wave, view, sel, playhead) {
       let lo = 1, hi = -1;
       for (let i = i0; i < i1; i++) { const v = d[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
       const inSel = t1 > sel.start && t0 < sel.end;
-      g.fillStyle = inSel ? '#E2B13C' : '#555555';
+      g.fillStyle = inSel ? selected : unselected;
       const y0 = mid - hi * mid * gain, y1 = mid - lo * mid * gain;
       g.fillRect(x, y0, 1, Math.max(1, y1 - y0));
     }
   }
   // Start / end lines.
-  g.fillStyle = '#FFFFFF';
+  g.fillStyle = colors.color;
   if (sel.start >= view.start && sel.start <= view.end) g.fillRect(Math.round(xOf(sel.start)) - 1, 0, 2, h);
   if (sel.end >= view.start && sel.end <= view.end) g.fillRect(Math.round(xOf(sel.end)) - 1, 0, 2, h);
   // Playhead.
-  if (playhead != null && playhead >= view.start && playhead <= view.end) { g.fillStyle = '#FFFFFF'; g.fillRect(Math.round(xOf(playhead)), 0, 1, h); }
+  if (playhead != null && playhead >= view.start && playhead <= view.end) { g.fillStyle = colors.color; g.fillRect(Math.round(xOf(playhead)), 0, 1, h); }
 }
 
 // Size of the ID3 tag block at the start of an MP3 (0 if there isn't one).
