@@ -1,36 +1,14 @@
-//! Ableton Link, the one, and preset changes on the bar.
-//!
-//! The port of the old Node engine's clock (its Link client, the one, and the show's waits and their
-//! docs; commit `3bcc202` is the last one that has it), with its rules kept:
-//!
-//! - **Visuals follow; they never drive.** Link has no private session — it is every
-//!   machine on the network — so nothing here sets the tempo, the beat or the transport,
-//!   and there is no method that could: the session state is only ever *captured*,
-//!   never committed.
-//! - **Link's beat has no bar 1.** It started whenever the first peer did, so bars are
-//!   counted from **the one**, a Link beat this app holds, and the one is taken off Link's
-//!   *phase* (the part that is shared and musical), never off a rounded beat.
-//! - **A peer joining a session that is already playing is not told so.** `playing` is
-//!   Link's start/stop state and reads false until the next start or stop; the first read
-//!   is never taken as a start.
-//! - Quantum 4.
-//!
-//! Preset changes every N bars (or beats) are scheduled from Link's timeline: the next
-//! boundary's beat is turned into Link's host time and the thread sleeps until exactly
-//! then, so a change lands on the line rather than on whichever poll came after it. With
-//! no peers Link keeps its own timeline at the last tempo it had, so the changes carry on
-//! at that tempo; disabling Link only leaves the network, the clock still runs.
+//! The local beat clock and preset changes on bar or beat boundaries.
 
-use rusty_link::{AblLink, SessionState};
 use serde::{Deserialize, Serialize};
 use std::sync::{Condvar, Mutex};
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 /// Beats to the bar, as Link's phase is counted.
 pub const QUANTUM: f64 = 4.0;
-/// Tempo before any peer has said otherwise.
 const TEMPO: f64 = 120.0;
+const BEAT_US: f64 = 60_000_000.0 / TEMPO;
 /// How close to a boundary the scheduler stops re-checking and sleeps to it exactly.
 const NEAR_US: i64 = 20_000;
 /// The longest the scheduler sleeps before looking again (tempo, the one or the
@@ -52,6 +30,7 @@ pub fn bar_line(beat: f64, phase: f64, quantum: f64) -> f64 {
 /// The bar line at `beat` or the first after it. A transport start: with a session up,
 /// pressing play arms the transport and the music starts on the next bar line, so the
 /// one is that line and never the press (`buildShow`'s wait in the old Node engine, up to commit `3bcc202`).
+#[cfg(test)]
 pub fn line_from(beat: f64, phase: f64, quantum: f64) -> f64 {
     let bar = quantum.max(1.0);
     let phase = phase.rem_euclid(bar);
@@ -153,11 +132,12 @@ pub fn step(every: Every, one: f64, fired: Option<f64>, now_us: i64, beat: f64, 
 
 /// Was this read a transport start? The first read never is: a peer joining a session
 /// that is already playing is not told so, and one that is told late must not re-phase.
+#[cfg(test)]
 pub fn started(was: Option<bool>, now: bool) -> bool {
     was == Some(false) && now
 }
 
-/// What the app holds about the beat; everything else is Link's.
+/// Timing retained between clock samples.
 struct Held {
     one: f64,
     every: Every,
@@ -166,12 +146,11 @@ struct Held {
     /// Bumped whenever the one or the interval moves, so a change already being slept
     /// toward is dropped when its boundary is no longer one.
     generation: u64,
-    was_playing: Option<bool>,
 }
 
-/// The Link peer and the one, managed by Tauri.
+/// The local clock, managed by Tauri.
 pub struct Link {
-    link: AblLink,
+    origin: Instant,
     held: Mutex<Held>,
     wake: Condvar,
 }
@@ -182,6 +161,7 @@ pub struct Link {
 pub struct Frame {
     /// On the network. When off, the clock still runs at the last tempo.
     pub enabled: bool,
+    pub network_available: bool,
     pub tempo: f64,
     pub peers: u64,
     /// Link's start/stop state. A session already playing when we joined reads false.
@@ -203,32 +183,25 @@ pub struct Frame {
 }
 
 impl Link {
-    fn new(enabled: bool) -> Link {
-        let link = AblLink::new(TEMPO);
-        // Hear starts and stops. Nothing here ever commits a session state, so this
-        // only listens.
-        link.enable_start_stop_sync(true);
-        link.enable(enabled);
-        Link { link, held: Mutex::new(Held { one: 0.0, every: Every::OFF, fired: None, generation: 0, was_playing: None }), wake: Condvar::new() }
+    fn new() -> Link {
+        Link { origin: Instant::now(), held: Mutex::new(Held { one: 0.0, every: Every::OFF, fired: None, generation: 0 }), wake: Condvar::new() }
     }
 
-    fn session(&self) -> (SessionState, i64) {
-        let mut s = SessionState::new();
-        self.link.capture_app_session_state(&mut s);
-        (s, self.link.clock_micros())
+    fn now_us(&self) -> i64 {
+        self.origin.elapsed().as_micros() as i64
     }
 
     fn frame(&self) -> Frame {
-        let (s, now) = self.session();
-        let beat = s.beat_at_time(now, QUANTUM);
+        let beat = self.now_us() as f64 / BEAT_US;
         let held = self.held.lock().unwrap();
         Frame {
-            enabled: self.link.is_enabled(),
-            tempo: s.tempo(),
-            peers: self.link.num_peers(),
-            playing: s.is_playing(),
+            enabled: false,
+            network_available: false,
+            tempo: TEMPO,
+            peers: 0,
+            playing: false,
             beat,
-            phase: s.phase_at_time(now, QUANTUM),
+            phase: beat.rem_euclid(QUANTUM),
             quantum: QUANTUM,
             one: held.one,
             count: count(beat, held.one, QUANTUM),
@@ -258,20 +231,6 @@ impl Link {
         self.wake.notify_all();
     }
 
-    /// The 10 Hz read: take the one from a transport start, and tell the page.
-    fn tick(&self) -> Frame {
-        let (s, _) = self.session();
-        let playing = s.is_playing();
-        let was = self.held.lock().unwrap().was_playing;
-        if started(was, playing) {
-            let at = s.time_for_is_playing();
-            let line = line_from(s.beat_at_time(at, QUANTUM), s.phase_at_time(at, QUANTUM), QUANTUM);
-            self.change(|h| h.one = line);
-        }
-        self.held.lock().unwrap().was_playing = Some(playing);
-        self.frame()
-    }
-
     /// Sleep to the next boundary and change the preset on it, for ever.
     fn schedule(&self, handle: &AppHandle) {
         loop {
@@ -279,9 +238,9 @@ impl Link {
                 let h = self.held.lock().unwrap();
                 (h.every, h.one, h.fired, h.generation)
             };
-            let (s, now) = self.session();
-            let beat = s.beat_at_time(now, QUANTUM);
-            match step(every, one, fired, now, beat, |b| s.time_at_beat(b, QUANTUM)) {
+            let now = self.now_us();
+            let beat = now as f64 / BEAT_US;
+            match step(every, one, fired, now, beat, |b| (b * BEAT_US).round() as i64) {
                 Step::Idle => {
                     let h = self.held.lock().unwrap();
                     let _ = self.wake.wait_timeout_while(h, Duration::from_millis(500), |h| h.generation == generation);
@@ -312,28 +271,9 @@ impl Link {
     }
 }
 
-/// Where whether Link is on is kept, in [`crate::settings::dir`]: `{"enabled": false}`.
-const FILE: &str = "link.json";
-
-#[derive(Serialize, Deserialize)]
-struct Kept {
-    enabled: bool,
-}
-
-/// Whether to join Link at launch: `VISUALS_LINK` when set (`0` is off), otherwise
-/// on or off as it was left ([`link_enable`] keeps it), on until it has been turned off.
-fn enabled_at_launch(env: Option<String>, kept: Option<bool>) -> bool {
-    match env {
-        Some(v) => v != "0",
-        None => kept.unwrap_or(true),
-    }
-}
-
-/// Join Link (as it was left, or as `VISUALS_LINK` says), and start the 10 Hz `link`
-/// event and the scheduler that changes the preset on the beat.
+/// Start the local clock and the scheduler that changes presets on the beat.
 pub fn start(handle: AppHandle) {
-    let enabled = enabled_at_launch(std::env::var("VISUALS_LINK").ok(), crate::settings::load::<Kept>(FILE).map(|k| k.enabled));
-    handle.manage(Link::new(enabled));
+    handle.manage(Link::new());
     // `VISUALS_LINK_EVERY=<bars>` starts with changes on, like the panel's "every N
     // bars" — so only once Link is managed, which the deck's schedule reaches.
     // Otherwise Link starts on the deck's own schedule: the timing outside
@@ -351,17 +291,12 @@ pub fn start(handle: AppHandle) {
     let log = std::env::var_os("VISUALS_LINK_LOG").is_some();
     let ticker = handle.clone();
     std::thread::spawn(move || {
-        let mut peers = None;
         for n in 0u64.. {
             std::thread::sleep(Duration::from_millis(100));
-            let frame = ticker.state::<Link>().tick();
+            let frame = ticker.state::<Link>().frame();
             let deck = ticker.state::<crate::actions::Deck>();
             if deck.follow_link(&frame, n) {
                 let _ = deck.emit_fx(&ticker);
-            }
-            if peers != Some((frame.enabled, frame.peers)) {
-                peers = Some((frame.enabled, frame.peers));
-                eprintln!("link: {}, {} peers, {:.1} bpm", if frame.enabled { "on" } else { "off" }, frame.peers, frame.tempo);
             }
             if log && n % 10 == 0 {
                 eprintln!("link: {frame:?}");
@@ -377,19 +312,19 @@ pub fn link_state(link: State<Link>) -> Frame {
     link.frame()
 }
 
-/// Join or leave the Link session, kept for the next launch. Off, the clock runs on at the last tempo.
 #[tauri::command]
-pub fn link_enable(on: bool, link: State<Link>) -> Frame {
-    link.link.enable(on);
-    crate::settings::save_json(FILE, &Kept { enabled: on });
-    link.frame()
+pub fn link_enable(on: bool, link: State<Link>) -> Result<Frame, String> {
+    if on {
+        return Err("Yadlo’s Wokshop uses a local beat clock. Network sync is disabled.".into());
+    }
+    Ok(link.frame())
 }
 
 /// "Here is the one": the nearest bar line, or the coming one late in a bar.
 #[tauri::command]
 pub fn link_set_one(link: State<Link>) -> Frame {
-    let (s, now) = link.session();
-    let line = bar_line(s.beat_at_time(now, QUANTUM), s.phase_at_time(now, QUANTUM), QUANTUM);
+    let beat = link.now_us() as f64 / BEAT_US;
+    let line = bar_line(beat, beat.rem_euclid(QUANTUM), QUANTUM);
     link.change(|h| h.one = line);
     link.frame()
 }

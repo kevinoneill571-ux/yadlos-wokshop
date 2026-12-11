@@ -24,10 +24,10 @@ function Tempo({ bpm }: { bpm: number }) {
 }
 
 /** The panel's heading: a strong sentence-case caption (LinkPanel.css sets its size). */
-function Title() {
+function Title({ local = false }: { local?: boolean }) {
   return (
     <Text as="h2" weight="strong" leading="normal" case="none" className="vs-link-title">
-      Link
+      {local ? 'Beat timing' : 'Link'}
     </Text>
   );
 }
@@ -95,13 +95,15 @@ export function LinkSettings() {
   const start = say('the one');
   return (
     <Text as="div" leading="normal" className="vs-link-settings">
-      <Switch
-        checked={frame.enabled}
-        onChange={(on) => run(link.enable(on), on ? 'join the Link session' : 'leave the Link session')}
-        title="Join the Link session on the network, to follow its tempo and bars"
-      >
-        {Say('Ableton Link')}
-      </Switch>
+      {frame.networkAvailable !== false && (
+        <Switch
+          checked={frame.enabled}
+          onChange={(on) => run(link.enable(on), on ? 'join the Link session' : 'leave the Link session')}
+          title="Join the Link session on the network, to follow its tempo and bars"
+        >
+          {Say('Ableton Link')}
+        </Switch>
+      )}
       <p className="vs-link-status" data-on={frame.enabled && frame.peers > 0 ? '' : undefined}>
         <Tempo bpm={frame.tempo} /> bpm · {link.statusText(frame)}
       </p>
@@ -173,20 +175,22 @@ export function LinkPanel() {
   const whose = link.timingSays(lists);
 
   return (
-    <Text as="section" leading="normal" className="vs-link" aria-label="Ableton Link">
+    <Text as="section" leading="normal" className="vs-link" aria-label={frame.networkAvailable === false ? 'Beat timing' : 'Ableton Link'}>
       <div className="vs-link-head">
-        <Title />
-        <Toggle
-          className="vs-link-toggle"
-          on={frame.enabled}
-          onChange={(on) => run(link.enable(on), on ? 'join the Link session' : 'leave the Link session')}
-          layout="inside"
-          name="link"
-          label="Ableton Link"
-          title="Join the Link session on the network, to follow its tempo and bars"
-        >
-          {frame.enabled ? 'on' : 'off'}
-        </Toggle>
+        <Title local={frame.networkAvailable === false} />
+        {frame.networkAvailable !== false && (
+          <Toggle
+            className="vs-link-toggle"
+            on={frame.enabled}
+            onChange={(on) => run(link.enable(on), on ? 'join the Link session' : 'leave the Link session')}
+            layout="inside"
+            name="link"
+            label="Ableton Link"
+            title="Join the Link session on the network, to follow its tempo and bars"
+          >
+            {frame.enabled ? 'on' : 'off'}
+          </Toggle>
+        )}
       </div>
       <p className="vs-link-status" data-on={frame.enabled && frame.peers > 0 ? '' : undefined}>
         <Tempo bpm={frame.tempo} /> bpm · {link.statusText(frame)}

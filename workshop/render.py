@@ -13,7 +13,7 @@ fragment = (workshop / 'band-room.fragment.html').read_text()
 assets = {
     'PHOTO_ASSET': ('image/jpeg','rehearsal.jpg'),
     'BOARD_AUDIO_ASSET': ('audio/wav','board-preview.wav'),
-    'ROOM_AUDIO_ASSET': ('audio/wav','room-preview.wav')
+    'VIDEO_CLIP_ASSET': ('video/mp4','sample-video.mp4')
 }
 
 class Tags(HTMLParser):

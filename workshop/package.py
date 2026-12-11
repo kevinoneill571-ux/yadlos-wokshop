@@ -81,6 +81,7 @@ def package():
     subprocess.run(['/usr/bin/strip', '-S', '-x', str(exe)], check=True)
     tools = resources / 'tools'
     tools.mkdir(exist_ok=True)
+    (tools / 'sample-room.wav').unlink(missing_ok=True)
     cache = OUTPUT / 'swift-cache'
     cache.mkdir(exist_ok=True)
     subprocess.run([
@@ -90,8 +91,7 @@ def package():
     ], check=True)
     for name, filename in {
         'sample-video.mp4': 'sample-video.mp4',
-        'sample-board.wav': 'board-preview.wav',
-        'sample-room.wav': 'room-preview.wav'
+        'sample-board.wav': 'board-preview.wav'
     }.items():
         shutil.copy2(WORKSHOP / 'samples' / filename, tools / name)
     subprocess.run(['/usr/bin/codesign', '--force', '--sign', '-', str(tools / 'WorkshopMerge')], check=True)

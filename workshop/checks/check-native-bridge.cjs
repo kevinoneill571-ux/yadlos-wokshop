@@ -33,10 +33,11 @@ const controls = browser.YadloVisualFlow.mount({querySelector(key) {
 }});
 (async () => {
   controls.audio({});
-  controls.update('post-overlay',true,true);
+  controls.update('effects',true,true);
   await new Promise(setImmediate);
   assert.deepEqual(commands,['bandroom_audio_mode','bandroom_audio','bandroom_frame']);
   assert.equal(image.width,640);
+  assert.equal(elements.get('[data-fx-canvas]').dataset.liveFrame,'true');
   assert.equal(image.height,360);
   assert.match(elements.get('[data-fx-native-preview-status]').textContent,/reacting/);
   controls.update('studio',true,false);

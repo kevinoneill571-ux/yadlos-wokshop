@@ -53,7 +53,7 @@ private func probe(_ path: String) async throws {
 }
 
 @discardableResult
-private func insert(_ clip: Clip, source: AVAssetTrack, destination: AVMutableCompositionTrack, limit: CMTime) async throws -> CMTime {
+private func insert(_ clip: Clip, source: AVAssetTrack, destination: AVMutableCompositionTrack, limit: CMTime, preserveOffset: Bool = false) async throws -> CMTime {
     let available = try await source.load(.timeRange)
     guard available.duration.isNumeric, available.duration > .zero else { throw Failure("A selected track has no playable media.") }
     let requested = CMTimeMinimum(clip.duration,limit)
@@ -63,7 +63,7 @@ private func insert(_ clip: Clip, source: AVAssetTrack, destination: AVMutableCo
         let end = CMTimeMinimum(CMTimeRangeGetEnd(available),clip.start + requested)
         guard end > start else { throw Failure("The selected range falls outside the original file.") }
         let length = end - start
-        try destination.insertTimeRange(CMTimeRange(start:start,duration:length),of:source,at:.zero)
+        try destination.insertTimeRange(CMTimeRange(start:start,duration:length),of:source,at:preserveOffset ? start - clip.start : .zero)
         return length
     }
 
@@ -93,9 +93,54 @@ private func merge(_ video: Clip, _ audio: Clip, output: URL) async throws {
     let duration = try await insert(video,source:picture,destination:newVideo,limit:video.duration)
     newVideo.preferredTransform = try await picture.load(.preferredTransform)
     try await insert(audio,source:sound,destination:newAudio,limit:duration)
-    guard let exporter = AVAssetExportSession(asset:result,presetName:AVAssetExportPresetHighestQuality),
-          exporter.supportedFileTypes.contains(.mp4) else { throw Failure("This pair could not be encoded as an MP4.") }
-    try await write(exporter,output:output,duration:duration)
+    let type: AVFileType = output.pathExtension.lowercased() == "mov" ? .mov : .mp4
+    try await writeVideo(result, output: output, duration: duration, type: type)
+}
+
+private func cutVideo(_ clip: Clip, output: URL) async throws {
+    let source = media(clip.url.path)
+    let composition = AVMutableComposition()
+    guard let picture = try await source.loadTracks(withMediaType: .video).first,
+          let track = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+        throw Failure("The selected file has no readable video track.")
+    }
+    let duration = try await insert(clip, source: picture, destination: track, limit: clip.duration)
+    track.preferredTransform = try await picture.load(.preferredTransform)
+    if let sound = try await source.loadTracks(withMediaType: .audio).first {
+        let range = try await sound.load(.timeRange)
+        if clip.loop || (range.start < clip.start + duration && CMTimeRangeGetEnd(range) > clip.start) {
+            guard let audio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+                throw Failure("Could not include the video's audio.")
+            }
+            try await insert(clip, source: sound, destination: audio, limit: duration, preserveOffset: true)
+        }
+    }
+    try await writeVideo(composition, output: output, duration: duration, type: .mp4)
+}
+
+private func writeVideo(_ asset: AVAsset, output: URL, duration: CMTime, type: AVFileType) async throws {
+    guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality),
+          exporter.supportedFileTypes.contains(type) else {
+        throw Failure("The selected video could not be encoded in this format.")
+    }
+    try await write(exporter, output: output, duration: duration, fileType: type)
+}
+
+private func cutAudio(_ clip: Clip, output: URL) async throws {
+    let source = media(clip.url.path)
+    guard let sound = try await source.loadTracks(withMediaType: .audio).first else {
+        throw Failure("The selected file has no audio track.")
+    }
+    let composition = AVMutableComposition()
+    guard let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+        throw Failure("Could not create the audio clip.")
+    }
+    let duration = try await insert(clip, source: sound, destination: track, limit: clip.duration)
+    guard let exporter = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetAppleM4A),
+          exporter.supportedFileTypes.contains(.m4a) else {
+        throw Failure("The selection could not be encoded as M4A.")
+    }
+    try await write(exporter, output: output, duration: duration, fileType: .m4a)
 }
 
 private func finalize(_ path: String, requested: String, output: URL) async throws {
@@ -116,19 +161,19 @@ private func finalize(_ path: String, requested: String, output: URL) async thro
     try await write(exporter,output:output,duration:duration)
 }
 
-private func write(_ exporter: AVAssetExportSession, output: URL, duration: CMTime) async throws {
+private func write(_ exporter: AVAssetExportSession, output: URL, duration: CMTime, fileType: AVFileType = .mp4) async throws {
     exporter.shouldOptimizeForNetworkUse = true
     exporter.timeRange = CMTimeRange(start:.zero,duration:duration)
     if #available(macOS 15.0, *) {
-        try await exporter.export(to:output,as:.mp4)
+        try await exporter.export(to:output,as:fileType)
     } else {
         exporter.outputURL = output
-        exporter.outputFileType = .mp4
+        exporter.outputFileType = fileType
         await withCheckedContinuation { continuation in
             exporter.exportAsynchronously { continuation.resume() }
         }
         guard exporter.status == .completed else {
-            throw exporter.error ?? Failure("The MP4 export did not complete.")
+            throw exporter.error ?? Failure("The file export did not complete.")
         }
     }
 }
@@ -143,12 +188,20 @@ private struct Main {
                 try await probe(args[1])
             case ("finalize",4):
                 try await finalize(args[1],requested:args[2],output:URL(fileURLWithPath:args[3]))
+            case ("cut-audio",6):
+                try await cutAudio(
+                    Clip(path:args[1], start:args[2], end:args[3], loop:args[4]),
+                    output:URL(fileURLWithPath:args[5]))
+            case ("cut-video",6):
+                try await cutVideo(
+                    Clip(path:args[1], start:args[2], end:args[3], loop:args[4]),
+                    output:URL(fileURLWithPath:args[5]))
             case ("merge",10):
                 try await merge(
                     Clip(path:args[1], start:args[2], end:args[3], loop:args[4]),
                     Clip(path:args[5], start:args[6], end:args[7], loop:args[8]),
                     output:URL(fileURLWithPath:args[9]))
-            default: throw Failure("Expected a probe or merge operation.")
+            default: throw Failure("Unknown media operation.")
             }
         } catch {
             FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))

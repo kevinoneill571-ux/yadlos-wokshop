@@ -1,14 +1,10 @@
 //! Audio in: an app's sound or the whole Mac's through a process tap
-//! ([`crate::tap`]), or any Core Audio input and two of its channels, written
-//! into the engine's ring ([`engine::live`]) for the render thread to read once
+//! ([`crate::tap`]), written into the engine's ring ([`engine::live`]) for the render thread to read once
 //! a frame. The page's audio commands, and the choice kept for next time.
 
 use crate::tap::{self, Permission, Process, Target};
 use crate::{bench, App};
-use cpal::traits::{DeviceTrait, HostTrait};
 use engine::live::{peaks, Sink};
-#[path = "listen_access.rs"]
-mod access;
 #[path = "listen_connect.rs"]
 mod connect;
 use crate::audio::{Lane, LaneStatus, Status};
@@ -17,29 +13,14 @@ pub use engine::live::{ring, Ring};
 use std::sync::Mutex;
 use tauri::State;
 
-fn name_of(d: &cpal::Device) -> String {
-    d.description().map(|d| d.name().to_owned()).unwrap_or_default()
-}
-
-#[derive(serde::Serialize)]
-pub struct Input {
-    pub uid: Option<String>,
-    pub name: String,
-    pub channels: u16,
-}
-
+// Older Visual Flow clients call this command to find hardware inputs.
 #[tauri::command]
-pub fn inputs() -> Vec<Input> {
-    let host = cpal::default_host();
-    host.input_devices()
-        .into_iter()
-        .flatten()
-        .map(|d| Input { uid: d.id().ok().map(|id| id.to_string()), name: name_of(&d), channels: engine::live::input_config(&d).map(|c| c.channels()).unwrap_or(0) })
-        .collect()
+pub fn inputs() -> Vec<String> {
+    Vec::new()
 }
 
 /// Something to listen to: an app's sound or the whole system's, through a
-/// process tap ([`crate::tap`]), or an input device as [`inputs`] lists it.
+/// process tap ([`crate::tap`]). The device variant reads older settings.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum SourceId {
@@ -72,6 +53,7 @@ pub struct AudioSources {
 
 /// What the picker calls the whole Mac's sound.
 pub const EVERYTHING: &str = "everything on this Mac";
+const SYSTEM_AUDIO_CAPTURE: bool = false;
 
 /// Said when macOS keeps other apps' sound from this one.
 const NOT_ALLOWED: &str = "visual[flow] isn't allowed to hear other apps: turn it on in System Settings › Privacy & Security › Screen & System Audio Recording";
@@ -132,11 +114,10 @@ fn objects_of(bundle: &str) -> Vec<u32> {
 }
 
 /// Everything there is to listen to: running DAWs, everything on this Mac,
-/// other apps playing sound (all three on macOS 14.4 and later), and the input
-/// devices.
+/// other apps playing sound (all three on macOS 14.4 and later).
 #[tauri::command(async)]
 pub fn audio_sources() -> AudioSources {
-    let taps = tap::supported();
+    let taps = SYSTEM_AUDIO_CAPTURE && tap::supported();
     let mut sources = vec![];
     if taps {
         let apps = apps(&tap::processes(), std::process::id() as i32);
@@ -144,14 +125,11 @@ pub fn audio_sources() -> AudioSources {
         sources.extend(apps.into_iter().map(|a| Source { name: app_name(&a.bundle, Some(a.pid)), id: SourceId::App { bundle: a.bundle }, channels: 2 }));
         sources.insert(daws, Source { id: SourceId::System, name: EVERYTHING.into(), channels: 2 });
     }
-    sources.extend(inputs().into_iter().map(|i| Source { id: SourceId::Device { name: i.name.clone(), size: i.channels as usize, uid: i.uid }, name: i.name, channels: i.channels }));
     AudioSources { taps, sources }
 }
 
-/// How sound arrives: an input device's stream, or a tap, the processes it
-/// hears and the app process it is named by.
+/// A tap, the processes it hears and the app process it is named by.
 enum Stream {
-    Input(#[allow(dead_code)] cpal::Stream),
     Tap(#[allow(dead_code)] tap::Tap, Vec<u32>, Option<i32>),
     #[cfg(test)]
     Fake,
@@ -196,11 +174,12 @@ impl Listening {
         Choice { name: self.name.clone(), left: self.left + 1, right: self.right + 1, size: self.channels }
     }
 
-    /// The processes a tap hears and the app process it is named by; nothing for an input.
+    /// The processes a tap hears and the app process it is named by.
     fn tapped(&self) -> (&[u32], Option<i32>) {
         match &self.stream {
             Stream::Tap(_, objects, main) => (objects, *main),
-            _ => (&[], None),
+            #[cfg(test)]
+            Stream::Fake | Stream::FakeTracked(_) => (&[], None),
         }
     }
 
@@ -370,7 +349,11 @@ trait World: Sync {
         true
     }
 
-    /// Open `source` (the system input when `None`) on channels `left` and
+    fn supports_default_input(&self) -> bool {
+        true
+    }
+
+    /// Open `source` (the default input in fixture worlds when `None`) on channels `left` and
     /// `right` (from 0), writing into `ring`.
     fn open(&self, source: Option<&SourceId>, channels: (usize, usize), ring: Sink) -> Result<Listening, String>;
     /// Whether `source` can't be heard any more: its app quit, or its input is unplugged.
@@ -383,37 +366,32 @@ struct Mac;
 
 impl World for Mac {
     fn acquisition_allowed(&self) -> bool {
-        !crate::dev::camera_capture_fixture()
+        physical_audio_allowed().is_ok()
+    }
+
+    fn supports_default_input(&self) -> bool {
+        false
     }
 
     fn open(&self, source: Option<&SourceId>, channels: (usize, usize), ring: Sink) -> Result<Listening, String> {
         physical_audio_allowed()?;
-        let source = source.cloned();
-        // An input device: settle macOS's microphone permission first, so the open
-        // never waits on its prompt inside the driver, and a slow device fails fast.
-        let (key, device) = match source.as_ref() {
-            None => ("input:system".to_owned(), true),
-            Some(SourceId::Device { name, size, uid }) => (format!("input:{}", uid.clone().unwrap_or_else(|| format!("{name}/{size}"))), true),
-            Some(SourceId::System) => ("tap:system".to_owned(), false),
-            Some(SourceId::App { bundle }) => (format!("tap:{bundle}"), false),
+        let (key, bundle) = match source {
+            Some(SourceId::System) => ("tap:system".to_owned(), None),
+            Some(SourceId::App { bundle }) => (format!("tap:{bundle}"), Some(bundle.clone())),
+            _ => return Err("Yadlo’s Wokshop uses clip audio or playback from this Mac. Microphones and audio interfaces are disabled.".into()),
         };
-        if device {
-            access::microphone_allowed()?;
-        }
-        connect::run(key, if device { connect::DEVICE_DEADLINE } else { connect::TAP_DEADLINE }, move |attempt| {
+        connect::run(key, connect::TAP_DEADLINE, move |attempt| {
             attempt.stage("finding the audio source")?;
-            let opened = match source.as_ref() {
-                None => listen_device(None, None, None, channels, ring, &attempt),
-                Some(SourceId::Device { name, size, uid }) => listen_device(Some(name), Some(*size), uid.as_deref(), channels, ring, &attempt),
-                Some(SourceId::System) => tapped(SourceId::System, Target::Everything, EVERYTHING.into(), vec![], None, channels, ring),
-                Some(SourceId::App { bundle }) => {
-                    let objects = objects_of(bundle);
+            let opened = match bundle {
+                None => tapped(SourceId::System, Target::Everything, EVERYTHING.into(), vec![], None, channels, ring),
+                Some(bundle) => {
+                    let objects = objects_of(&bundle);
                     if objects.is_empty() {
-                        return Err(format!("{} isn't running", app_name(bundle, None)));
+                        return Err(format!("{} isn't running", app_name(&bundle, None)));
                     }
-                    // Named by the same process as in `audio_sources`, so the picker finds it.
-                    let pid = pid_of(&tap::processes(), bundle, std::process::id() as i32);
-                    tapped(SourceId::App { bundle: bundle.clone() }, Target::Processes(objects.clone()), app_name(bundle, pid), objects, pid, channels, ring)
+                    let pid = pid_of(&tap::processes(), &bundle, std::process::id() as i32);
+                    let name = app_name(&bundle, pid);
+                    tapped(SourceId::App { bundle }, Target::Processes(objects.clone()), name, objects, pid, channels, ring)
                 }
             }?;
             attempt.stage("returning the audio connection")?;
@@ -425,7 +403,7 @@ impl World for Mac {
         match source {
             SourceId::App { bundle } => objects_of(bundle).is_empty(),
             SourceId::System => false,
-            SourceId::Device { name, size, uid } => !inputs().iter().any(|i| uid.as_ref().map_or(i.name == *name && i.channels as usize == *size, |id| i.uid.as_ref() == Some(id))),
+            SourceId::Device { .. } => true,
         }
     }
 
@@ -434,7 +412,7 @@ impl World for Mac {
     }
 
     fn taps_allowed(&self) -> bool {
-        tap::supported() && tap::permission() != Permission::Denied
+        SYSTEM_AUDIO_CAPTURE && tap::supported() && tap::permission() != Permission::Denied
     }
 }
 
@@ -461,7 +439,7 @@ fn tapped(source: SourceId, target: Target, name: String, objects: Vec<u32>, mai
 /// Returns what is heard and its source.
 fn listen_on(world: &dyn World, app: &App, slot: &mut Option<Listening>, source: Option<&SourceId>, left: Option<usize>, right: Option<usize>) -> Result<(Choice, SourceId), String> {
     if !world.acquisition_allowed() {
-        return Err("Audio acquisition is disabled for the headless Camera UI fixture".into());
+        return Err("Live audio capture is unavailable. Use the audio from a recording.".into());
     }
     let channels = (left.unwrap_or(1).max(1) - 1, right.unwrap_or(2).max(1) - 1);
     if source.is_some_and(|source| app.audio.mic.lock().unwrap().as_ref().is_some_and(|mic| &mic.source == source)) {
@@ -524,10 +502,10 @@ pub fn start(handle: &tauri::AppHandle) {
     if !Mac.acquisition_allowed() {
         return;
     }
-    let saved = crate::settings::load::<SavedFile>(SAVED).map(Saved::from);
+    let (preferences, saved) = saved_playback_routes();
     let first_run = crate::settings::first_run();
     let app = handle.state::<App>();
-    prepare_startup(&app, crate::settings::load("audio-lanes.json").unwrap_or_default(), saved.clone());
+    prepare_startup(&app, preferences, saved.clone());
     let handle = handle.clone();
     if let Err(error) = spawn_startup(move || resume_startup_with(&Mac, &handle.state::<App>(), saved, first_run)) {
         app.audio.startup.store(0, Ordering::Release);
@@ -565,17 +543,24 @@ fn chosen_since_startup(app: &App, lane: Lane) {
     );
 }
 
-/// Come back listening to what was chosen last, or what stands in for it when
-/// it is gone. Nothing chosen during the first run: nothing is opened, so macOS
-/// asks nothing about the microphone before the welcome's "Listen to" step has
-/// said why. Nothing chosen once the first run is done (finished, skipped, or an
-/// install from before the welcome): the system's default input, as before.
+fn saved_playback_routes() -> (crate::audio::Preferences, Option<Saved>) {
+    let mut preferences: crate::audio::Preferences = crate::settings::load("audio-lanes.json").unwrap_or_default();
+    preferences.mic = None;
+    let saved = crate::settings::load::<SavedFile>(SAVED).map(Saved::from).filter(|saved| !matches!(saved.source, SourceId::Device { .. }));
+    (preferences, saved)
+}
+
+/// Resume an explicitly selected app or system audio source.
 pub fn resume(app: &App) {
+    if !Mac.acquisition_allowed() {
+        return;
+    }
     let _operation = app.audio.operation.lock().unwrap();
     app.audio.startup.store(0, Ordering::Release);
-    *app.audio.preferences.lock().unwrap() = crate::settings::load("audio-lanes.json").unwrap_or_default();
-    resume_with(&Mac, app, crate::settings::load::<SavedFile>(SAVED).map(Saved::from), crate::settings::first_run());
-    follow_mic(&Mac, app);
+    let (preferences, saved) = saved_playback_routes();
+    *app.audio.preferences.lock().unwrap() = preferences;
+    *WANTED.lock().unwrap() = saved.clone();
+    resume_with(&Mac, app, saved, crate::settings::first_run());
 }
 
 fn resume_with(world: &dyn World, app: &App, saved: Option<Saved>, first_run: bool) {
@@ -587,8 +572,10 @@ fn resume_with(world: &dyn World, app: &App, saved: Option<Saved>, first_run: bo
     let Some(s) = saved else {
         if first_run {
             eprintln!("nothing chosen to listen to yet");
-        } else if let Err(e) = listen_on(world, app, &mut slot, None, None, None) {
-            eprintln!("no audio input: {e}");
+        } else if world.supports_default_input() {
+            if let Err(e) = listen_on(world, app, &mut slot, None, None, None) {
+                eprintln!("no audio input: {e}");
+            }
         }
         return;
     };
@@ -603,8 +590,7 @@ fn resume_with(world: &dyn World, app: &App, saved: Option<Saved>, first_run: bo
 /// process the tap misses). Run each time the page asks what is heard, every
 /// few seconds. The choice is read under the listening lock, so a choice being
 /// made ([`choose`]) is never undone by one made before it. With nothing open
-/// and nothing chosen, the system's default input opens once `first_run` says
-/// the welcome is over (it was skipped without picking a source).
+/// and nothing chosen, only worlds with a default input can open it after welcome.
 fn follow(world: &dyn World, app: &App, first_run: impl Fn() -> bool) {
     if app.audio.startup.load(Ordering::Acquire) & START_MAIN != 0 {
         return;
@@ -614,7 +600,7 @@ fn follow(world: &dyn World, app: &App, first_run: impl Fn() -> bool) {
     }
     let mut slot = app.listening.lock().unwrap();
     let wanted = WANTED.lock().unwrap().clone();
-    if slot.is_none() && wanted.is_none() && !first_run() {
+    if slot.is_none() && wanted.is_none() && world.supports_default_input() && !first_run() {
         let _ = listen_on(world, app, &mut slot, None, None, None);
         return;
     }
@@ -675,40 +661,10 @@ pub fn levels(app: State<App>) -> (f32, f32) {
 /// Last boundary before Core Audio device/tap acquisition. Keep this even when
 /// callers already use the World guard: direct low-level callers must be safe.
 fn physical_audio_allowed() -> Result<(), String> {
+    if !SYSTEM_AUDIO_CAPTURE {
+        return Err("Yadlo’s Wokshop uses the audio from your recordings.".into());
+    }
     if crate::dev::camera_capture_fixture() { Err("Audio acquisition is disabled for the headless Camera UI fixture".into()) } else { Ok(()) }
-}
-
-/// Open `input` (the system input when `None`) and write channels `left` and
-/// `right` (from 0) into `ring`.
-/// `size`, when given, picks between inputs that share a name — macOS calls
-/// every aggregate device "Aggregate Device" — by their channel count.
-fn listen_device(input: Option<&str>, size: Option<usize>, uid: Option<&str>, channels: (usize, usize), ring: Sink, attempt: &connect::Attempt) -> Result<Listening, String> {
-    physical_audio_allowed()?;
-    let host = cpal::default_host();
-    let device = if let Some(uid) = uid {
-        host.device_by_id(&uid.parse().map_err(|e: cpal::Error| e.to_string())?).ok_or("selected input is disconnected")?
-    } else {
-        match input {
-            Some(want) => {
-                let named: Vec<cpal::Device> = host.input_devices().map_err(|e| e.to_string())?.filter(|d| name_of(d) == want).collect();
-                let channels_of = |d: &cpal::Device| engine::live::input_config(d).map(|c| c.channels() as usize).unwrap_or(0);
-                let at = if size.is_some_and(|n| n > 0) { named.iter().position(|d| Some(channels_of(d)) == size).ok_or("selected input is disconnected")? } else { 0 };
-                named.into_iter().nth(at).ok_or_else(|| format!("no input called {want}"))?
-            }
-            None => host.default_input_device().ok_or("no system input")?,
-        }
-    };
-    let open = engine::live::open_input_sink_with_progress(&device, channels, ring, |stage| attempt.stage(stage))?;
-    let name = name_of(&device);
-    Ok(Listening {
-        stream: Stream::Input(open.stream),
-        source: SourceId::Device { name: name.clone(), size: open.channels, uid: device.id().ok().map(|id| id.to_string()) },
-        name,
-        rate: open.rate,
-        channels: open.channels,
-        left: open.left,
-        right: open.right,
-    })
 }
 
 #[cfg(test)]
@@ -1195,8 +1151,9 @@ fn snapshot(app: &App) -> Status {
     let main = app.listening.lock().unwrap();
     let mic = app.audio.mic.lock().unwrap();
     let selected = WANTED.lock().unwrap().as_ref().map(|s| s.source.clone()).or_else(|| main.as_ref().map(|l| l.source.clone()));
+    let main_enabled = !prefs.main_off && selected.is_some();
     Status {
-        main: lane_status(Lane::Main, main.as_ref(), if prefs.main_off { None } else { selected }, !prefs.main_off),
+        main: lane_status(Lane::Main, main.as_ref(), if main_enabled { selected } else { None }, main_enabled),
         mic: lane_status(Lane::Mic, mic.as_ref(), prefs.mic.as_ref().map(|s| s.source.clone()), prefs.mic.is_some()),
     }
 }
@@ -1208,7 +1165,7 @@ pub fn status(app: &App) -> Status {
 }
 fn mic_on(world: &dyn World, app: &App, saved: &Saved) -> Result<Listening, String> {
     if !world.acquisition_allowed() {
-        return Err("Audio acquisition is disabled for the headless Camera UI fixture".into());
+        return Err("Live audio capture is unavailable. Use the audio from a recording.".into());
     }
     if !matches!(saved.source, SourceId::Device { .. }) {
         return Err("The microphone lane needs an input device".into());

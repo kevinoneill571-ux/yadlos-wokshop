@@ -34,6 +34,7 @@ class Element {
   replaceChildren(...nodes) { this.children = nodes; }
   setAttribute(key,value) { this.attributes[key] = value; }
   removeAttribute(key) {delete this.attributes[key];}
+  remove() {}
   addEventListener(event, fn) { this.events[event] = fn; }
   fire(event, data = {}) { this.events[event]?.({target:this,...data}); }
   showModal() { this.open = true; }
@@ -74,6 +75,11 @@ function pressSpace(target = $('source-scrub'), repeat = false) {
 const URL = {createObjectURL: file => 'blob:test/' + file.name, revokeObjectURL() {}};
 vm.runInNewContext(fs.readFileSync('dist-workshop/checks/band-room.js','utf8'),{document,performance,URL,clearInterval:clearMockInterval,setInterval:setMockInterval,clearTimeout,setTimeout});
 (async () => {
+  assert.equal(mock.querySelector('[data-page="library"]').hidden,false);
+  assert.equal(mock.querySelector('[data-page="studio"]').hidden,true);
+  assert.equal($('count').textContent,'2 recordings');
+  assert.equal($('library-size').textContent,'0 B imported');
+  mock.querySelector('[data-view="studio"]').fire('click');
   assert.equal($('cut-duration').textContent,'00:34');
   assert.equal($('source-total').textContent,'05:00:00 total');
   assert.equal($('source-zoom'),undefined);
@@ -301,12 +307,13 @@ vm.runInNewContext(fs.readFileSync('dist-workshop/checks/band-room.js','utf8'),{
   mock.querySelector('[data-source="1"]').fire('click');
   assert.equal($('source-total').textContent,'05:00:00 total');
   assert.ok($('source-media').children.some(element => element.className === 'shot'));
-  mock.querySelector('[data-source="2"]').fire('click');
+  $('in').value = '00:00:00';
+  $('in').fire('change');
   $('out').value = '00:14';
   $('out').fire('change');
-  assert.equal($('out').value,'00:14');
+  assert.equal($('out').value,'00:00:14');
   $('grab').fire('click');
-  assert.match($('grab-status').textContent,/Saved 00:14 from Chorus/);
+  assert.match($('grab-status').textContent,/Saved 00:14 from Rehearsal · Wide camera/);
   mock.querySelector('[data-view="clips"]').fire('click');
   assert.equal($('library-clip-count').textContent,'4 saved clips');
   assert.equal(mock.querySelector('[data-library-track="audio"]').children.length,2);
@@ -316,28 +323,31 @@ vm.runInNewContext(fs.readFileSync('dist-workshop/checks/band-room.js','utf8'),{
   const videoTrack = mock.querySelector('[data-pair-slot="video"]');
   const draggedVideo = mock.querySelector('[data-saved-clip="4"]');
   assert.equal(draggedVideo.attributes['aria-pressed'],'false');
-  assert.equal(draggedVideo.draggable,true);
-  const dragData = {setData(type,value) { this.type = type; this.value = value; }};
-  let preventedDrop = false;
-  const dragEvent = {dataTransfer:dragData,preventDefault() { preventedDrop = true; }};
-  draggedVideo.fire('dragstart',dragEvent);
+  document.elementFromPoint = x => x > 400 ? {closest: () => mergePanel} : null;
+  draggedVideo.fire('pointerdown',{button:0,pointerId:15,clientX:100,clientY:400});
+  draggedVideo.fire('pointermove',{pointerId:15,clientX:160,clientY:400});
   assert.equal(mergePanel.dataset.dragTrack,'video');
-  assert.equal(dragData.value,'4');
-  mergePanel.fire('dragover',dragEvent);
-  assert.equal(dragData.dropEffect,'copy');
-  assert.equal(preventedDrop,true);
-  mergePanel.fire('drop',dragEvent);
+  assert.equal(mergePanel.attributes['data-drop-active'],undefined);
+  draggedVideo.fire('pointermove',{pointerId:15,clientX:700,clientY:400});
+  assert.equal(mergePanel.attributes['data-drop-active'],'');
+  draggedVideo.fire('pointerup',{type:'pointerup',pointerId:15,clientX:700,clientY:400});
   assert.equal(mergePanel.attributes['data-drag-track'],undefined);
-  assert.equal($('pair-play').disabled,true);
-  assert.match(videoTrack.children[0].children[0].textContent,/Chorus/);
-  assert.match(videoTrack.children[0].children[1].textContent,/00:00–00:14/);
+  assert.equal($('pair-play').disabled,false);
+  assert.equal($('merge-submit').disabled,true);
+  assert.equal($('pair-video-media').src,'VIDEO_CLIP_ASSET');
+  $('pair-play').fire('click');
+  assert.equal($('pair-video-media').paused,false);
+  advance(1000);
+  assert.equal($('pair-time').textContent,'00:01 / 00:14');
+  assert.match(videoTrack.children[0].children[0].textContent,/Wide camera/);
+  assert.match(videoTrack.children[0].children[1].textContent,/00:00:00–00:00:14/);
   mock.querySelector('[data-saved-clip="3"]').fire('click');
   assert.equal($('pair-play').disabled,false);
   assert.match(audioTrack.children[0].children[0].textContent,/Board Mix/);
   assert.match(audioTrack.children[0].children[1].textContent,/04:47:00–04:47:08/);
   assert.ok(parseFloat(audioTrack.children[0].style.width) < 100);
   assert.equal(videoTrack.children[0].style.width,'100%');
-  assert.equal($('pair-frame').dataset.shot,'2');
+  assert.equal($('pair-frame').dataset.shot,'1');
   assert.equal($('pair-audio').src,'BOARD_AUDIO_ASSET');
   $('pair-play').fire('click');
   assert.equal($('pair-audio').paused,false);
@@ -382,8 +392,8 @@ vm.runInNewContext(fs.readFileSync('dist-workshop/checks/band-room.js','utf8'),{
   assert.equal($('pair-audio').paused,true);
   assert.equal(mock.querySelector('[data-page="effects"]').hidden,false);
   assert.equal($('fx-source').value,'merge');
-  mock.querySelector('[data-view="post-overlay"]').fire('click');
-  assert.equal(mock.querySelector('[data-page="post-overlay"]').hidden,false);
+  assert.equal(mock.querySelector('[data-view="post-overlay"]'),undefined);
+  assert.equal(mock.querySelector('[data-page="post-overlay"]'),undefined);
   assert.equal($('fx-preview-source').textContent,'Merged clip');
   assert.equal($('fx-time').textContent,'00:00 / 00:30');
   assert.equal($('fx-wet-layer').style.opacity,.4);
@@ -406,20 +416,19 @@ vm.runInNewContext(fs.readFileSync('dist-workshop/checks/band-room.js','utf8'),{
   $('fx-scrub').fire('input');
   assert.equal($('fx-time').textContent,'00:06 / 00:30');
   assert.equal($('fx-play').attributes['aria-label'],'Pause result');
-  mock.querySelector('[data-view="effects"]').fire('click');
+  $('fx-play').fire('click');
   assert.equal($('fx-audio').paused,true);
   $('fx-wet-file').files = [{name:'visual-flow.mp4'}];
   $('fx-wet-file').fire('change');
   $('fx-wet-video').duration = 20;
   $('fx-wet-video').fire('loadedmetadata');
   assert.equal($('fx-wet-video').src,'blob:test/visual-flow.mp4');
-  assert.equal($('fx-editor-wet').src,'blob:test/visual-flow.mp4');
   assert.equal($('fx-canvas').hidden,true);
   $('fx-dry-file').files = [{name:'rehearsal.mp4'}];
   $('fx-dry-file').fire('change');
   $('fx-dry-video').duration = 16;
   $('fx-dry-video').fire('loadedmetadata');
-  mock.querySelector('[data-view="post-overlay"]').fire('click');
+  assert.equal(mock.querySelector('[data-page="effects"]').hidden,false);
   assert.equal($('fx-time').textContent,'00:00 / 00:16');
   $('fx-play').fire('click');
   assert.equal($('fx-dry-video').paused,false);
@@ -445,15 +454,22 @@ vm.runInNewContext(fs.readFileSync('dist-workshop/checks/band-room.js','utf8'),{
   mock.querySelector('[data-view="library"]').fire('click');
   $('search').value = 'Sam';
   $('search').fire('input');
-  assert.equal($('count').textContent,'2 recordings');
+  assert.equal($('count').textContent,'1 recording');
   $('filter').value = 'audio';
   $('filter').fire('change');
   assert.equal($('count').textContent,'1 recording');
-  mock.querySelector('[data-open="upload"]').fire('click');
-  $('sample').fire('click');
+  $('import-recordings').fire('click');
+  $('files').files = [{name:'Imported.wav',type:'audio/wav',size:1500000000}];
+  $('files').fire('change');
+  $('upload').fire('click');
   await new Promise(resolve => setTimeout(resolve,650));
-  assert.equal($('count').textContent,'7 recordings');
+  assert.equal($('count').textContent,'3 recordings');
+  assert.equal($('library-size').textContent,'1.5 GB imported');
+  $('filter').value = 'video';
+  $('filter').fire('change');
+  assert.equal($('count').textContent,'1 recording');
+  assert.equal($('library-size').textContent,'1.5 GB imported');
   $('library').children[0].fire('click');
-  assert.equal($('viewfinder').dataset.shot,'2');
+  assert.equal($('viewfinder').dataset.shot,'1');
   console.log('Passed effects pages, output import, wet/dry endpoints and intermediate blend, audio continuity, local overlay synchronization, Playhead heading and selection stability while panning, reduced drag sensitivity, one-second arrows, full-range track jumps, independent captured clips, merge drag-and-drop and click pairing, both preview tracks, merge single-press pause and double-press restart, audible preview transport, stop boundaries, double-Space replay from In and single-Space pause at the current position, Play from the current position, Space pause and resume, stop at Out, selection-bound scrubbing, independent panning, both drag handles, endpoint crossing bounds, preserved viewport, two-click selection and keyboard handle adjustment, pointer-anchored wheel zoom, selection-preserving scrollbar, five-hour zoom, exact trim fields, end-of-source bounds, audio waveform, video strip, trim, cut sequencing, export presets, library filters, and sample upload checks.');
 })().catch(error => {console.error(error); process.exitCode = 1;});

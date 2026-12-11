@@ -46,7 +46,8 @@ export function CameraProvider({ children, controller }: { children: ReactNode; 
   return <CameraContext.Provider value={controller ?? null}>{children}</CameraContext.Provider>;
 }
 export function CameraAction({ className = '' }: { className?: string }) {
-  const { status } = useCamera();
+  const { controller, status } = useCamera();
+  if (!controller) return null;
   const on = status === 'active' || status === 'starting';
   return (
     <ButtonFace

@@ -3,8 +3,6 @@ import { createRoot } from 'react-dom/client';
 import '@satoramoto/zen/zen.css';
 import { VisualsApp } from './ui';
 import './main.css';
-import { createCameraController } from './camera/capture';
-import modelLicenseUrl from './camera/person-assets/LICENSE.mediapipe?url';
 import { installTauriBridge } from './zenBridge.ts';
 
 // The page is the app's UI (`./ui`, built on zen's public entry
@@ -21,17 +19,14 @@ if ('__TAURI_INTERNALS__' in window) installTauriBridge();
 // edits and their commands) never reaches the bundle.
 const Lab = import.meta.env.VITE_LAB ? lazy(() => import('./Lab.tsx')) : null;
 
-// The camera runs in the host (the browser's capture and the local person model), handed to the UI.
-const cameraController = Object.assign(createCameraController(), { modelLicenseUrl });
-
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {Lab ? (
       <Suspense fallback={null}>
-        <Lab cameraController={cameraController} />
+        <Lab />
       </Suspense>
     ) : (
-      <VisualsApp mode="dark" cameraController={cameraController} />
+      <VisualsApp mode="dark" />
     )}
   </StrictMode>,
 );

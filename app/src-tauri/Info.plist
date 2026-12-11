@@ -1,17 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
-<dict>
-	<key>NSCameraUsageDescription</key>
-	<string>visual[flow] uses the camera you enable to feed your outline into visuals. Camera images stay on your Mac.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>visual[flow] listens to the audio input you choose to animate presets. Audio stays on your Mac.</string>
-	<key>NSAudioCaptureUsageDescription</key>
-	<string>visual[flow] listens to your DAW, or to everything this Mac plays, to animate presets. Audio stays on your Mac.</string>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
-	</dict>
-</dict>
+<dict/>
 </plist>

@@ -48,6 +48,8 @@ macro_rules! commands {
             bandroom::bandroom_frame,
             workshop_media::bandroom_pick_recordings,
             workshop_media::bandroom_merge,
+            workshop_media::bandroom_cut_clip,
+            workshop_media::bandroom_export_clip,
             workshop_media::bandroom_overlay_begin,
             workshop_media::bandroom_overlay_append,
             workshop_media::bandroom_overlay_cancel,
@@ -274,6 +276,11 @@ fn main() {
                 let _ = w.hide();
             }
         }
+        tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::CloseRequested { api, .. }, .. } if label == bandroom::LABEL => {
+            api.prevent_close();
+            app.exit(0);
+        }
+        tauri::RunEvent::Exit => app.state::<workshop_media::MediaStore>().close_session(),
         tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == bandroom::LABEL => {
             app.state::<App>().send(bench::Cmd::WorkshopAudioMode(false));
             app.state::<workshop_media::MediaStore>().close_overlay();

@@ -12,10 +12,6 @@ use std::time::Duration;
 /// How long a process tap may take: its first open can wait on macOS's prompt
 /// for other apps' sound.
 pub(super) const TAP_DEADLINE: Duration = Duration::from_secs(20);
-/// How long an input device may take, once the microphone permission is settled
-/// (`listen_access`): most open in well under a second, but a webcam's or an
-/// iPhone's (Continuity) microphone can take several seconds to wake.
-pub(super) const DEVICE_DEADLINE: Duration = Duration::from_secs(15);
 /// One admission per source, so a source stuck in the driver never blocks another.
 static CONNECTORS: LazyLock<Mutex<HashMap<String, Arc<Connector>>>> = LazyLock::new(Default::default);
 #[derive(Default)]

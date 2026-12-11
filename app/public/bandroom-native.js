@@ -13,14 +13,12 @@
       const bytes = new DataView(packet.buffer);
       const nodes = new WeakMap();
       let context, analyser, active = false, playing = false, generation = 0;
-      let target = 'fx-editor-canvas', signal = false;
+      let signal = false;
       let modeChange = Promise.resolve();
 
       function status(message) {
-        for (const key of ['fx-native-status','fx-native-preview-status']) {
-          const label = get(key);
-          if (label.textContent !== message) label.textContent = message;
-        }
+        const label = get('fx-native-preview-status');
+        if (label.textContent !== message) label.textContent = message;
       }
       function connectAudio(player) {
           context ??= new AudioContext();
@@ -54,7 +52,7 @@
         const width = header.getUint32(0,true);
         const height = header.getUint32(4,true);
         if (width !== 640 || height !== 360 || frame.byteLength !== 8 + width * height * 4) return;
-        const canvas = get(target);
+        const canvas = get('fx-canvas');
         if (canvas.width !== width || canvas.height !== height) {
           canvas.width = width;
           canvas.height = height;
@@ -84,8 +82,7 @@
         }
       }
       function update(page,live,transportRunning) {
-        target = page === 'post-overlay' ? 'fx-canvas' : 'fx-editor-canvas';
-        const shouldRun = live && (page === 'effects' || page === 'post-overlay');
+        const shouldRun = live && page === 'effects';
         playing = transportRunning;
         if (active === shouldRun) return;
         active = shouldRun;
@@ -198,8 +195,10 @@
         update,
         audio,
         recordPreview,
+        cutClip: (clip,name,kind) => invoke('bandroom_cut_clip',{clip,name,kind}),
+        exportClip: (clip,name,kind) => invoke('bandroom_export_clip',{clip,name,kind}),
         pickRecordings: () => invoke('bandroom_pick_recordings'),
-        merge: (video,audio) => invoke('bandroom_merge',{video,audio})
+        merge: (video,audio,format) => invoke('bandroom_merge',{video,audio,format})
       };
     }
   };

@@ -314,7 +314,8 @@ export function SourcePicker({
       </>
     );
   };
-  const mic = (
+  const hasMicInputs = sourceList('mic').length > 0;
+  const mic = hasMicInputs && (
     <span className="vs-audio-lane" role="group" aria-label="Microphone">
       <Text size="caption" className="vs-audio-lane-name">
         Microphone <span className="vs-audio-optional">optional</span>
@@ -349,7 +350,9 @@ export function SourcePicker({
             name={
               folded
                 ? `Audio mixer: ${status.main.enabled ? `listening to ${status.main.choice?.name ?? 'the main source'}` : 'main source off'}${status.mic.enabled ? ' and the microphone' : ''}`
-                : 'Audio mixer: main and microphone inputs'
+                : hasMicInputs
+                  ? 'Audio mixer: main and microphone inputs'
+                  : 'Audio mixer'
             }
             title={folded ? sourceTitle(status.main.enabled ? (status.main.choice?.name ?? null) : null) : status.mic.enabled ? 'Mixer (main and microphone)' : 'Mixer'}
             // The faders glyph, and "+ mic" while the microphone is mixed in.

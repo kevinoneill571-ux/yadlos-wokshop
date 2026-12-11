@@ -15,6 +15,7 @@ export interface Every {
 export interface Frame {
   /** On the network. Off, the clock still runs at the last tempo. */
   enabled: boolean;
+  networkAvailable?: boolean;
   tempo: number;
   peers: number;
   /** Link's start/stop state. A session already playing when we joined reads false. */
@@ -93,6 +94,7 @@ export function timingSays(lists: Lists | null): TimingSays {
 
 /** Who the clock follows, in a few words. */
 export function statusText(frame: Frame): string {
+  if (frame.networkAvailable === false) return 'local clock';
   const who = !frame.enabled ? 'off the network: our own clock' : frame.peers === 0 ? 'no one else in the session: our own clock' : plural(frame.peers, 'peer');
   return frame.playing ? `${who} · playing` : who;
 }

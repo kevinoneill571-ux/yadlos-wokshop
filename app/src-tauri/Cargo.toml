@@ -31,7 +31,6 @@ cpal = "0.18"
 pollster = "1"
 raw-window-handle = "0.6"
 # Ableton Link: the official SDK through its C wrapper (abl_link), built with cmake.
-rusty_link = "0.4.9"
 # Updates (`src/updater.rs`); set up there by #87.
 tauri-plugin-updater = "2"
 # The full pack (`src/pack.rs`): downloaded over https with rustls and ring (as
