@@ -63,6 +63,7 @@ body{margin:0;padding:14px;box-sizing:border-box}
 #band-room [data-lucide="volume-x"]::before {content:"×"}
 </style>
 <script src="./bandroom-native.js"></script>
+<script src="./bandroom-color.js"></script>
 </head>
 <body>
 ''' + fragment + '''

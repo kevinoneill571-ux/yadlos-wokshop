@@ -190,26 +190,38 @@
   #band-room .clip-layout{grid-template-columns:minmax(0,1fr)}
   #band-room .clip-groups{grid-template-rows:minmax(94px,auto) minmax(94px,auto)}
 }
-#band-room .effects-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(225px,31%);gap:12px;align-items:start}
-#band-room .effects-sidebar {display:grid;gap:12px;min-width:0}
-#band-room .effects-settings {display:grid;gap:13px;padding:12px;border:0;margin:0;min-inline-size:0}
+#band-room .effects-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(225px,31%);gap:12px}
+#band-room .effects-sidebar {display:grid;grid-template-rows:auto 1fr auto;gap:8px;min-width:0}
+#band-room .effects-settings {display:grid;gap:8px;padding:9px 12px;border:0;margin:0;min-inline-size:0}
+#band-room .effects-settings .effects-settings {padding:0}
 #band-room .effects-settings label {display:grid;gap:4px;min-width:0}
 #band-room .effects-settings input[type=file] {width:100%;min-width:0}
+#band-room .fx-result {display:flex;flex-direction:column}
+#band-room .fx-stage {display:grid;align-items:center;flex:1;background:#100c21}
 #band-room .fx-frame {aspect-ratio:16/9;position:relative;overflow:hidden;background:#100c21;isolation:isolate}
 #band-room .fx-empty {position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px}
 #band-room .fx-layer {position:absolute;inset:0;background:#100c21}
 #band-room .fx-layer video,#band-room .fx-layer canvas {width:100%;height:100%;display:block;object-fit:contain}
 #band-room .fx-layer canvas {object-fit:cover}
+#band-room .fx-layer [data-fx-dry-grade] {position:absolute;inset:0;object-fit:contain;background:#100c21}
+#band-room .dry-color-panel {display:grid;grid-template-rows:auto 1fr}
+#band-room .dry-color {grid-template-columns:repeat(2,minmax(0,1fr));align-content:space-evenly;column-gap:12px}
+#band-room .dry-color label {gap:2px}
+#band-room .dry-color output {font-size:12px;color:var(--muted)}
+#band-room .dry-color input:disabled {opacity:.55}
+#band-room .dry-color-status {grid-column:1/-1;margin:0;padding:0}
+#band-room .dry-color-status:empty {display:none}
 #band-room .fx-meta {padding:9px 12px}
-#band-room .mix-panel {display:grid;justify-items:center;gap:12px;padding:14px}
-#band-room .mix-dial {position:relative;width:118px;aspect-ratio:1;border-radius:50%;touch-action:none;cursor:ns-resize;--dial-angle:-27deg;--mix-sweep:108deg;background:conic-gradient(from 225deg,var(--accent) var(--mix-sweep),var(--line) var(--mix-sweep) 270deg,transparent 270deg)}
-#band-room .mix-dial::before {content:"";position:absolute;inset:11px;border-radius:50%;background:radial-gradient(circle at 35% 25%,var(--raised),var(--panel));border:1px solid var(--line);box-shadow:0 3px 7px color-mix(in srgb,var(--frame) 22%,transparent)}
-#band-room .mix-dial::after {content:"";position:absolute;inset:15px;transform:rotate(var(--dial-angle));background:linear-gradient(var(--accent),var(--accent)) center top / 3px 17px no-repeat;pointer-events:none}
+#band-room .mix-panel {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 12px;padding:9px 12px}
+#band-room .mix-panel > p {grid-column:1/-1}
+#band-room .mix-dial {position:relative;width:76px;aspect-ratio:1;border-radius:50%;touch-action:none;cursor:ns-resize;--dial-angle:-27deg;--mix-sweep:108deg;background:conic-gradient(from 225deg,var(--accent) var(--mix-sweep),var(--line) var(--mix-sweep) 270deg,transparent 270deg)}
+#band-room .mix-dial::before {content:"";position:absolute;inset:8px;border-radius:50%;background:radial-gradient(circle at 35% 25%,var(--raised),var(--panel));border:1px solid var(--line);box-shadow:0 3px 7px color-mix(in srgb,var(--frame) 22%,transparent)}
+#band-room .mix-dial::after {content:"";position:absolute;inset:11px;transform:rotate(var(--dial-angle));background:linear-gradient(var(--accent),var(--accent)) center top / 3px 12px no-repeat;pointer-events:none}
 #band-room .mix-dial input {position:absolute;inset:0;opacity:0;pointer-events:none}
 #band-room .mix-dial:focus-within {outline:2px solid var(--accent);outline-offset:3px}
-#band-room .mix-readout {display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;text-align:center}
-#band-room .mix-readout span {display:grid;gap:1px}
-#band-room .mix-readout strong {font-size:20px;letter-spacing:-.045em}
+#band-room .mix-readout {display:grid;gap:4px}
+#band-room .mix-readout > span {display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+#band-room .mix-readout strong {font-size:17px;letter-spacing:-.045em}
 @media(max-width:650px){#band-room .effects-layout{grid-template-columns:minmax(0,1fr)}}
 #band-room .library-top {padding:9px 0}
 #band-room .library-top input,#band-room dialog input[type="file"] {max-width:100%}
@@ -395,19 +407,22 @@
     </div>
   </div>
   <div class="effects-layout">
-    <section class="surface" aria-label="Composited video with source audio">
+    <section class="surface fx-result" aria-label="Composited video with source audio">
       <div class="spread section-head">
         <div class="cluster"><h2>Result</h2><span class="small" data-fx-preview-source></span></div>
         <span class="small" data-fx-layer-name></span>
       </div>
-      <div class="fx-frame">
-        <p class="small fx-empty" data-fx-empty>Choose a source video in Inputs or merge clips in Clip Library.</p>
-        <div class="fx-layer" data-fx-dry-layer hidden>
-          <video data-fx-dry-video crossorigin="anonymous" playsinline hidden aria-label="Original video"></video>
-        </div>
-        <div class="fx-layer" data-fx-wet-layer hidden>
-          <canvas data-fx-canvas width="768" height="432" aria-label="Live visualizer overlay"></canvas>
-          <video data-fx-wet-video muted playsinline hidden aria-label="Visual Flow overlay"></video>
+      <div class="fx-stage">
+        <div class="fx-frame">
+          <p class="small fx-empty" data-fx-empty>Choose a source video in Inputs or merge clips in Clip Library.</p>
+          <div class="fx-layer" data-fx-dry-layer hidden>
+            <video data-fx-dry-video crossorigin="anonymous" playsinline hidden aria-label="Original video"></video>
+            <canvas data-fx-dry-grade aria-hidden="true" hidden></canvas>
+          </div>
+          <div class="fx-layer" data-fx-wet-layer hidden>
+            <canvas data-fx-canvas width="768" height="432" aria-label="Live visualizer overlay"></canvas>
+            <video data-fx-wet-video muted playsinline hidden aria-label="Visual Flow overlay"></video>
+          </div>
         </div>
       </div>
       <div class="transport">
@@ -430,11 +445,23 @@
             <input data-fx-mix type="range" min="0" max="100" step="1" value="40" aria-label="Wet / dry video mix" disabled>
           </div>
           <div class="mix-readout">
-            <span><strong class="mono" data-fx-dry-level>60%</strong><span class="small">Dry · Original</span></span>
+            <span><strong class="mono" data-fx-dry-level>60%</strong><span class="small">Dry · Source video</span></span>
             <span><strong class="mono" data-fx-wet-level>40%</strong><span class="small">Wet · Visualizer</span></span>
           </div>
           <p class="small">Audio comes from the source video.</p>
         </div>
+      </section>
+      <section class="surface dry-color-panel" aria-label="Dry video color">
+        <div class="spread section-head"><h2>Dry Video Color</h2><button type="button" data-fx-color-reset disabled>Reset color</button></div>
+        <fieldset class="effects-settings dry-color" data-fx-color-settings aria-label="Dry video color adjustments" disabled>
+          <label><span class="spread small">Saturation <output class="mono" data-fx-color-value="saturation" aria-hidden="true">100%</output></span><input type="range" data-fx-color="saturation" aria-label="Saturation" min="0" max="200" value="100"></label>
+          <label><span class="spread small">Contrast <output class="mono" data-fx-color-value="contrast" aria-hidden="true">0</output></span><input type="range" data-fx-color="contrast" aria-label="Contrast" min="-100" max="100" value="0"></label>
+          <label><span class="spread small">Exposure <output class="mono" data-fx-color-value="exposure" aria-hidden="true">0 EV</output></span><input type="range" data-fx-color="exposure" aria-label="Exposure" min="-2" max="2" step="0.1" value="0"></label>
+          <label><span class="spread small">Hue <output class="mono" data-fx-color-value="hue" aria-hidden="true">0°</output></span><input type="range" data-fx-color="hue" aria-label="Hue" min="-180" max="180" value="0"></label>
+          <label><span class="spread small">Temperature <output class="mono" data-fx-color-value="temperature" aria-hidden="true">0</output></span><input type="range" data-fx-color="temperature" aria-label="Temperature" min="-100" max="100" value="0"></label>
+          <label><span class="spread small">Tint <output class="mono" data-fx-color-value="tint" aria-hidden="true">0</output></span><input type="range" data-fx-color="tint" aria-label="Tint" min="-100" max="100" value="0"></label>
+          <p class="small dry-color-status" data-fx-color-status role="status"></p>
+        </fieldset>
       </section>
       <section class="surface" aria-label="Effects inputs">
         <div class="section-head"><h2>Inputs</h2></div>
@@ -493,6 +520,9 @@
   let mergedPair = null, audition = null, pairPosition = 0, pairTimer, savingMerge = false;
   const doublePressWindow = 300;
   let lastPressAt = -Infinity, lastTransport;
+  const neutralColor = {saturation:100,contrast:0,exposure:0,hue:0,temperature:0,tint:0};
+  let dryColor = {...neutralColor};
+  let paintDryColor, colorPreviewRequest;
   const effects = {position:0,mix:40,video:null,pickingVideo:false,overlayURL:null,overlayName:'',timer:null,dialDrag:null};
   const preferences = {fit:'cover'};
   let sourceId = 3, inPoint = 8004, outPoint = 8034;
@@ -1781,8 +1811,11 @@
   }
   function setEffectsVideo(recording) {
     pauseEffects();
+    stopDryColorPreview();
     effects.video = recording;
     effects.position = 0;
+    dryColor = {...neutralColor};
+    updateDryColorControls();
     lastPressAt = -Infinity;
     $('fx-preview-status').textContent = '';
     $('fx-source-status').textContent = '';
@@ -1841,6 +1874,78 @@
   function effectsLength() {
     return effects.video?.duration ?? 0;
   }
+  function hasDryColor() {
+    return Object.keys(neutralColor).some(name => dryColor[name] !== neutralColor[name]);
+  }
+  function updateDryColorControls() {
+    const disabled = !effects.video || Boolean(effects.exportTask);
+    $('fx-color-settings').disabled = disabled;
+    $('fx-color-reset').disabled = disabled || !hasDryColor();
+    for (const input of all('[data-fx-color]')) {
+      const name = input.dataset.fxColor;
+      const value = dryColor[name];
+      const suffix = {saturation:'%',exposure:' EV',hue:'°'}[name] || '';
+      const readout = (value > 0 && name !== 'saturation' ? '+' : '') + value + suffix;
+      input.value = value;
+      input.setAttribute('aria-valuetext',readout);
+      one('[data-fx-color-value="' + name + '"]').textContent = readout;
+    }
+  }
+  function gradeDryFrame(video) {
+    paintDryColor ??= globalThis.WorkshopDryColor.createRenderer($('fx-dry-grade'));
+    return paintDryColor(video,dryColor);
+  }
+  function stopDryColorPreview() {
+    if (colorPreviewRequest === undefined) return;
+    const dry = $('fx-dry-video');
+    if (dry.cancelVideoFrameCallback) dry.cancelVideoFrameCallback(colorPreviewRequest);
+    else cancelAnimationFrame(colorPreviewRequest);
+    colorPreviewRequest = undefined;
+  }
+  function renderDryColorPreview() {
+    const dry = $('fx-dry-video');
+    const canvas = $('fx-dry-grade');
+    const status = $('fx-color-status');
+    const visible = currentPage === 'effects' && effects.video && effects.mix < 100 && hasDryColor();
+    if (!visible || dry.readyState < 2 || !dry.videoWidth || !dry.videoHeight) {
+      canvas.hidden = true;
+      stopDryColorPreview();
+      if (!visible) status.textContent = '';
+      return;
+    }
+    if (!dry.seeking || canvas.hidden) {
+      try {
+        gradeDryFrame(dry);
+        canvas.hidden = false;
+        status.textContent = '';
+      } catch (error) {
+        canvas.hidden = true;
+        stopDryColorPreview();
+        status.textContent = error.message || String(error);
+        return;
+      }
+    }
+    if (!dry.paused && !effects.exportTask && colorPreviewRequest === undefined) {
+      const next = () => {
+        colorPreviewRequest = undefined;
+        renderDryColorPreview();
+      };
+      colorPreviewRequest = dry.requestVideoFrameCallback ? dry.requestVideoFrameCallback(next) : requestAnimationFrame(next);
+    }
+  }
+  for (const input of all('[data-fx-color]')) input.addEventListener('input',event => {
+    if (!effects.video || effects.exportTask) return;
+    dryColor[input.dataset.fxColor] = Number(event.target.value);
+    updateDryColorControls();
+    renderDryColorPreview();
+  });
+  $('fx-color-reset').addEventListener('click',() => {
+    if (!effects.video || effects.exportTask) return;
+    dryColor = {...neutralColor};
+    updateDryColorControls();
+    renderDryColorPreview();
+  });
+  for (const event of ['loadeddata','seeked','play']) $('fx-dry-video').addEventListener(event,renderDryColorPreview);
   function setEffectsMix(value) {
     effects.mix = clamp(Math.round(value),0,100);
     const dry = 100 - effects.mix;
@@ -1852,6 +1957,7 @@
     $('fx-wet-layer').style.opacity = effects.mix / 100;
     $('fx-dry-level').textContent = dry + '%';
     $('fx-wet-level').textContent = effects.mix + '%';
+    renderDryColorPreview();
   }
   function renderEffectsPosition() {
     const length = effectsLength();
@@ -1894,6 +2000,7 @@
     $('fx-wet-video').hidden = !overlay;
     $('fx-preview-source').textContent = video?.name ?? '';
     setEffectsMix(effects.mix);
+    updateDryColorControls();
     renderEffectsPosition();
     seekEffectMedia();
   }
@@ -1912,6 +2019,7 @@
     if (!effects.timer) return;
     clearInterval(effects.timer);
     effects.timer = null;
+    stopDryColorPreview();
     updateNativeVisuals();
     $('fx-dry-video').pause();
     $('fx-wet-video').pause();
@@ -2107,6 +2215,7 @@
       return;
     }
     const mix = effects.mix / 100;
+    const gradeDry = mix < 1 && hasDryColor();
     if (mix && !effects.overlayURL && $('fx-canvas').dataset.liveFrame !== 'true') {
       status.textContent = 'Choose a preset in Visual Flow before exporting.';
       return;
@@ -2130,6 +2239,7 @@
     renderEffectsPosition();
     $('fx-mix').disabled = true;
     $('fx-inputs').disabled = true;
+    updateDryColorControls();
     $('fx-export-cancel').hidden = false;
     status.textContent = 'Choose where to save the MP4…';
     const capture = {
@@ -2143,11 +2253,14 @@
         const pending = [waitForFrame(original,signal)];
         if (effects.overlayURL && mix > 0) pending.push(waitForFrame(visualizer,signal));
         await Promise.all(pending);
+        if (gradeDry) gradeDryFrame(original);
       },
       paint() {
         context.fillStyle = '#000';
         context.fillRect(0,0,canvas.width,canvas.height);
-        if (mix < 1 && original.readyState >= 2) drawToFrame(context,original,Math.min);
+        if (mix < 1 && original.readyState >= 2) {
+          drawToFrame(context,gradeDry ? gradeDryFrame(original) : original,Math.min);
+        }
         if (mix > 0) {
           wet.fillStyle = '#100c21';
           wet.fillRect(0,0,wetCanvas.width,wetCanvas.height);
@@ -2176,10 +2289,12 @@
       effects.exportTask = null;
       $('fx-mix').disabled = false;
       $('fx-inputs').disabled = false;
+      updateDryColorControls();
       $('fx-export-cancel').hidden = true;
       effects.position = previousPosition;
       renderEffectsPosition();
       seekEffectMedia();
+      renderDryColorPreview();
     });
   }
   $('fx-export').addEventListener('click',exportPostOverlay);

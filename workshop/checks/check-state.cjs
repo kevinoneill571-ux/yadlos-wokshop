@@ -541,11 +541,39 @@ vm.runInNewContext(script,browser);
   let saveCanceled = false;
   let sourcePickerResult = null;
   const requests = [];
+  const gradedFrames = [];
+  const exportDraws = [];
+  const colorRenderer = {
+    createRenderer: canvas => (media,settings) => {
+      gradedFrames.push({media,settings:{...settings}});
+      canvas.width = media.videoWidth;
+      canvas.height = media.videoHeight;
+      return canvas;
+    }
+  };
+  const effectsDocument = {
+    ...document,
+    createElement(tag) {
+      const element = document.createElement(tag);
+      if (tag === 'canvas') element.getContext = () => ({
+        canvas:element, globalAlpha:1, fillRect() {},
+        drawImage(media) { exportDraws.push({target:element,media,alpha:this.globalAlpha}); }
+      });
+      return element;
+    }
+  };
   const trackLength = selection => selection.reduce((total,clip) => total + clip.end - clip.start,0);
   const native = {
     update() {}, audio() {},
     pickEffectsVideo: async () => sourcePickerResult,
     clipArtwork: async () => null,
+    async recordPreview({prepare,paint,media,signal}) {
+      assert.equal($('fx-color-settings').disabled,true);
+      assert.equal(media,$('fx-dry-video'));
+      await prepare(signal);
+      paint();
+      return '/exports/Graded.mp4';
+    },
     mergeForEffects: async (video,audio) => {
       requests.push({video,audio});
       return {url:'http://localhost/session',duration:Math.max(trackLength(video),trackLength(audio))};
@@ -558,7 +586,7 @@ vm.runInNewContext(script,browser);
       };
     }
   };
-  vm.runInNewContext(script,{...browser,YadloVisualFlow:{mount:() => native}});
+  vm.runInNewContext(script,{...browser,document:effectsDocument,WorkshopDryColor:colorRenderer,AbortController,YadloVisualFlow:{mount:() => native}});
   const switchPage = page => mock.querySelector('[data-view="' + page + '"]').fire('click');
   const selectClip = id => mock.querySelector('[data-saved-clip="' + id + '"]').fire('click');
   switchPage('effects');
@@ -567,6 +595,7 @@ vm.runInNewContext(script,browser);
   assert.equal($('fx-wet-layer').hidden,true);
   assert.equal($('fx-play').disabled,true);
   assert.equal($('fx-export').disabled,true);
+  assert.equal($('fx-color-settings').disabled,true);
   assert.equal($('fx-time').textContent,'00:00 / 00:00');
   assert.equal($('fx-choose-source').disabled,false);
   sourcePickerResult = {name:'Local.mp4',url:'http://localhost/local',duration:12};
@@ -577,6 +606,51 @@ vm.runInNewContext(script,browser);
   assert.equal($('fx-time').textContent,'00:00 / 00:12');
   assert.equal($('fx-mix').disabled,false);
   assert.equal($('fx-export').disabled,false);
+  assert.equal($('fx-color-settings').disabled,false);
+  assert.equal($('fx-color-reset').disabled,true);
+  const sourceVideo = $('fx-dry-video');
+  Object.assign(sourceVideo,{readyState:2,videoWidth:1920,videoHeight:1080,paused:true});
+  const adjust = (name,value) => {
+    const control = mock.querySelector('[data-fx-color="' + name + '"]');
+    control.value = value;
+    control.fire('input');
+  };
+  const grade = {saturation:65,contrast:20,exposure:.8,hue:-30,temperature:25,tint:-10};
+  for (const [name,value] of Object.entries(grade)) adjust(name,value);
+  assert.equal($('fx-dry-grade').hidden,false);
+  assert.deepEqual(gradedFrames.at(-1),{media:sourceVideo,settings:grade});
+  assert.equal(mock.querySelector('[data-fx-color-value="exposure"]').textContent,'+0.8 EV');
+  assert.equal($('fx-wet-layer').style.opacity,.4);
+  const liveCanvas = $('fx-canvas');
+  Object.assign(liveCanvas,{width:768,height:432});
+  liveCanvas.dataset.liveFrame = 'true';
+  $('fx-export').fire('click');
+  await new Promise(setImmediate);
+  assert.equal($('fx-export-status').textContent,'Saved /exports/Graded.mp4');
+  assert.ok(exportDraws.some(draw => draw.media === $('fx-dry-grade')));
+  assert.ok(exportDraws.some(draw => draw.media === liveCanvas));
+  assert.equal(exportDraws.at(-1).alpha,.4);
+  assert.equal($('fx-color-settings').disabled,false);
+  assert.deepEqual(gradedFrames.at(-1).settings,grade);
+
+  $('fx-mix').value = '100';
+  $('fx-mix').fire('input');
+  assert.equal($('fx-dry-grade').hidden,true);
+  const dryFrameCount = gradedFrames.length;
+  exportDraws.length = 0;
+  $('fx-export').fire('click');
+  await new Promise(setImmediate);
+  assert.equal(gradedFrames.length,dryFrameCount);
+  assert.ok(!exportDraws.some(draw => draw.media === $('fx-dry-grade')));
+  $('fx-mix').value = '40';
+  $('fx-mix').fire('input');
+  assert.equal($('fx-dry-grade').hidden,false);
+  $('fx-color-reset').fire('click');
+  assert.equal($('fx-dry-grade').hidden,true);
+  assert.equal($('fx-color-reset').disabled,true);
+  assert.equal(mock.querySelector('[data-fx-color-value="saturation"]').textContent,'100%');
+  adjust('saturation',65);
+
   sourcePickerResult = null;
   $('fx-choose-source').fire('click');
   await new Promise(setImmediate);
@@ -594,6 +668,8 @@ vm.runInNewContext(script,browser);
   assert.equal($('fx-preview-source').textContent,'Merged clip');
   assert.equal($('fx-time').textContent,'00:00 / 00:30');
   assert.equal($('fx-dry-video').src,'http://localhost/session');
+  assert.equal($('fx-dry-grade').hidden,true);
+  assert.equal(mock.querySelector('[data-fx-color-value="saturation"]').textContent,'100%');
   $('fx-dry-video').duration = 30;
   assert.equal($('fx-wet-layer').style.opacity,.4);
   $('fx-dial').fire('pointerdown',{button:0,pointerId:21,clientX:125,clientY:293});
@@ -676,5 +752,5 @@ vm.runInNewContext(script,browser);
   assert.equal($('merge-status').textContent,'Save canceled.');
   switchPage('effects');
   assert.equal($('fx-dry-video').src,'http://localhost/saved');
-  console.log('Passed multi-clip track sequencing, empty Effects state, both merge handoffs, save cancellation, overlay import, wet/dry endpoints and intermediate blend, audio continuity, local overlay synchronization, Playhead heading and selection stability while panning, reduced drag sensitivity, one-second arrows, full-range track jumps, independent captured clips, merge drag-and-drop and click pairing, both preview tracks, merge single-press pause and double-press restart, audible preview transport, stop boundaries, double-Space replay from In and single-Space pause at the current position, Play from the current position, Space pause and resume, stop at Out, selection-bound scrubbing, independent panning, both drag handles, endpoint crossing bounds, preserved viewport, two-click selection and keyboard handle adjustment, selection-centered wheel zoom, selection-preserving scrollbar, five-hour zoom, exact trim fields, end-of-source bounds, audio waveform, video strip, trim, source-only Studio, library filters, and sample upload checks.');
+  console.log('Passed multi-clip track sequencing, empty Effects state, both merge handoffs, save cancellation, overlay import, dry color preview and export, wet/dry endpoints and intermediate blend, audio continuity, local overlay synchronization, Playhead heading and selection stability while panning, reduced drag sensitivity, one-second arrows, full-range track jumps, independent captured clips, merge drag-and-drop and click pairing, both preview tracks, merge single-press pause and double-press restart, audible preview transport, stop boundaries, double-Space replay from In and single-Space pause at the current position, Play from the current position, Space pause and resume, stop at Out, selection-bound scrubbing, independent panning, both drag handles, endpoint crossing bounds, preserved viewport, two-click selection and keyboard handle adjustment, selection-centered wheel zoom, selection-preserving scrollbar, five-hour zoom, exact trim fields, end-of-source bounds, audio waveform, video strip, trim, source-only Studio, library filters, and sample upload checks.');
 })().catch(error => {console.error(error); process.exitCode = 1;});
