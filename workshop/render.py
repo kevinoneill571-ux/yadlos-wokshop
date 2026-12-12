@@ -56,7 +56,7 @@ body{margin:0;padding:14px;box-sizing:border-box}
 #band-room [data-lucide="chevron-right"]::before {content:"›"}
 #band-room [data-lucide="arrow-left"]::before {content:"←"}
 #band-room [data-lucide="arrow-right"]::before {content:"→"}
-#band-room [data-lucide="trash-2"]::before {content:"×"}
+#band-room i[data-lucide="trash-2"] {width:14px;height:14px;background:currentColor;mask:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18M8 6V3h8v3m3 0-1 15H6L5 6m5 4v7m4-7v7'/%3E%3C/svg%3E")}
 #band-room [data-lucide="scissors"]::before {content:"✂"}
 #band-room [data-lucide="sparkles"]::before {content:"✧"}
 #band-room [data-lucide="upload"]::before {content:"↑"}

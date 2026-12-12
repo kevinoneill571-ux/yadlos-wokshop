@@ -3,7 +3,7 @@
 
 use crate::bandroom::workshop;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -31,7 +31,7 @@ struct Source {
 pub struct MediaStore {
     sources: Arc<Mutex<HashMap<String, Source>>>,
     address: Arc<Mutex<Option<SocketAddr>>>,
-    imports: Arc<Mutex<HashSet<PathBuf>>>,
+    imports: Arc<Mutex<HashMap<PathBuf, String>>>,
     session_clips: Arc<Mutex<Option<Scratch>>>,
     exporting: Arc<AtomicBool>,
     overlay: Arc<Mutex<Option<OverlayExport>>>,
@@ -318,13 +318,13 @@ pub async fn bandroom_pick_recordings(window: WebviewWindow, app: AppHandle, sto
                     continue;
                 }
             };
-            if imports.contains(&path) {
+            if imports.contains_key(&path) {
                 picked.already_imported += 1;
                 continue;
             }
             match register(path.clone(), address, &helper, &store) {
                 Ok(recording) => {
-                    imports.insert(path);
+                    imports.insert(path, recording.token.clone());
                     picked.recordings.push(recording);
                 }
                 Err(error) => picked.skipped.push(format!("{name}: {error}")),
@@ -334,6 +334,19 @@ pub async fn bandroom_pick_recordings(window: WebviewWindow, app: AppHandle, sto
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn bandroom_remove_recording(token: String, window: WebviewWindow, store: State<'_, MediaStore>) -> Result<(), String> {
+    workshop(&window)?;
+    if let Some(source) = store.source(&token) {
+        let mut imports = store.imports.lock().unwrap();
+        if imports.get(&source.path) == Some(&token) {
+            // Allow re-imports while keeping the old handle valid for in-flight work.
+            imports.remove(&source.path);
+        }
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -602,7 +615,7 @@ pub fn bandroom_overlay_cancel(key: String, window: WebviewWindow, store: State<
 }
 
 #[tauri::command]
-pub async fn bandroom_overlay_finish(key: String, duration: f64, window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<String, String> {
+pub async fn bandroom_overlay_finish(key: String, duration: f64, with_audio: bool, window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<String, String> {
     workshop(&window)?;
     if !duration.is_finite() || duration <= 0.0 || duration >= 1_000_000_000.0 {
         return Err("Invalid export duration.".into());
@@ -622,7 +635,7 @@ pub async fn bandroom_overlay_finish(key: String, duration: f64, window: Webview
         let source = pending.scratch.0.join("capture.mp4");
         let result = pending.scratch.0.join("finished.mp4");
         run(&helper, |command| {
-            command.arg("finalize").arg(&source).arg(duration.to_string()).arg(&result);
+            command.arg("finalize").arg(&source).arg(duration.to_string()).arg(if with_audio { "audio" } else { "silent" }).arg(&result);
         })?;
         pending.save(&result)
     })

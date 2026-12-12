@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const raw = new ArrayBuffer(8 + 640 * 360 * 4);
 new DataView(raw).setUint32(0,640,true);
 new DataView(raw).setUint32(4,360,true);
-let image, next;
+let image, next, connections = 0;
 const commands = [];
 const elements = new Map();
 const browser = {
@@ -20,7 +20,7 @@ const browser = {
   AudioContext: class {
     state = 'running'; sampleRate = 48000; destination = {};
     createAnalyser() { return {connect() {},getFloatTimeDomainData(samples) { samples[0] = .5; }}; }
-    createMediaElementSource() { return {connect() {}}; }
+    createMediaElementSource() { return {connect() { connections++; },disconnect() { connections--; }}; }
   },
   ImageData: class {constructor(data,width,height) {Object.assign(this,{data,width,height});}},
   ArrayBuffer, Uint8Array, Uint8ClampedArray, Float32Array, DataView,
@@ -32,7 +32,8 @@ const controls = browser.YadloVisualFlow.mount({querySelector(key) {
   return elements.get(key);
 }});
 (async () => {
-  controls.audio({});
+  const player = {};
+  controls.audio(player);
   controls.update('effects',true,true);
   await new Promise(setImmediate);
   assert.deepEqual(commands,['bandroom_audio_mode','bandroom_audio','bandroom_frame']);
@@ -40,6 +41,11 @@ const controls = browser.YadloVisualFlow.mount({querySelector(key) {
   assert.equal(elements.get('[data-fx-canvas]').dataset.liveFrame,'true');
   assert.equal(image.height,360);
   assert.match(elements.get('[data-fx-native-preview-status]').textContent,/reacting/);
+  assert.equal(connections,1);
+  controls.audio(null);
+  assert.equal(connections,0);
+  controls.audio(player);
+  assert.equal(connections,1);
   controls.update('studio',true,false);
   await new Promise(setImmediate);
   next();

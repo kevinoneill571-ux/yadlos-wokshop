@@ -48,6 +48,7 @@ macro_rules! commands {
             bandroom::bandroom_audio,
             bandroom::bandroom_frame,
             workshop_media::bandroom_pick_recordings,
+            workshop_media::bandroom_remove_recording,
             workshop_media::bandroom_pick_effects_video,
             workshop_dig::bandroom_dig_open,
             workshop_dig::bandroom_dig_clip,

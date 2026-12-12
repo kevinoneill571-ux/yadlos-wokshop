@@ -12,7 +12,7 @@
       const packet = new Uint8Array(4 + samples.length * 4);
       const bytes = new DataView(packet.buffer);
       const nodes = new WeakMap();
-      let context, analyser, active = false, playing = false, generation = 0;
+      let context, analyser, audioNode, active = false, playing = false, generation = 0;
       let signal = false;
       let modeChange = Promise.resolve();
 
@@ -27,15 +27,25 @@
             analyser.fftSize = samples.length;
             analyser.connect(context.destination);
           }
-          if (!nodes.has(player)) {
-            const node = context.createMediaElementSource(player);
-            node.connect(analyser);
+          let node = nodes.get(player);
+          if (!node) {
+            node = context.createMediaElementSource(player);
             nodes.set(player,node);
+          }
+          if (node !== audioNode) {
+            audioNode?.disconnect();
+            node.connect(analyser);
+            audioNode = node;
           }
           return context.state === 'running' ? Promise.resolve() : context.resume();
       }
       function audio(player) {
         try {
+          if (!player) {
+            audioNode?.disconnect();
+            audioNode = undefined;
+            return;
+          }
           connectAudio(player).catch(() => status('Select Play to enable clip audio.'));
         } catch {
           status('Clip audio analysis is unavailable.');
@@ -103,9 +113,10 @@
       }
       async function recordPreview({canvas,media,duration,prepare,start,paint,position,playing,stop,progress,finalizing,signal}) {
         if (!canvas.captureStream || !globalThis.MediaRecorder) throw new Error('This version of macOS cannot record the preview.');
-        const mimeType = ['video/mp4;codecs=avc1,mp4a.40.2','video/mp4'].find(type => MediaRecorder.isTypeSupported(type));
+        const codecs = media ? 'avc1,mp4a.40.2' : 'avc1';
+        const mimeType = ['video/mp4;codecs=' + codecs,'video/mp4'].find(type => MediaRecorder.isTypeSupported(type));
         if (!mimeType) throw new Error('MP4 recording is unavailable on this version of macOS.');
-        const audioReady = connectAudio(media);
+        const audioReady = media ? connectAudio(media) : Promise.resolve();
         // Keep the initial user activation even while the native save sheet is open.
         audioReady.catch(() => {});
         const key = await invoke('bandroom_overlay_begin');
@@ -117,10 +128,12 @@
           await prepare(signal);
           signal.throwIfAborted();
           paint();
-          audioSink = context.createMediaStreamDestination();
-          analyser.connect(audioSink);
           stream = canvas.captureStream(30);
-          for (const track of audioSink.stream.getAudioTracks()) stream.addTrack(track);
+          if (media) {
+            audioSink = context.createMediaStreamDestination();
+            analyser.connect(audioSink);
+            for (const track of audioSink.stream.getAudioTracks()) stream.addTrack(track);
+          }
           recorder = new MediaRecorder(stream,{mimeType,videoBitsPerSecond:8_000_000,audioBitsPerSecond:192_000});
           let chunks = Promise.resolve();
           let inFlight = 0, writeFailure;
@@ -175,7 +188,7 @@
           signal.throwIfAborted();
           if (position() < duration - .15) throw new Error('Playback ended before the export finished.');
           finalizing();
-          const destination = await invoke('bandroom_overlay_finish',{key,duration});
+          const destination = await invoke('bandroom_overlay_finish',{key,duration,withAudio:Boolean(media)});
           saved = true;
           return destination;
         } finally {
@@ -198,6 +211,7 @@
         cutClip: (clip,name,kind) => invoke('bandroom_cut_clip',{clip,name,kind}),
         exportClip: (clip,name,kind,format) => invoke('bandroom_export_clip',{clip,name,kind,format}),
         pickRecordings: () => invoke('bandroom_pick_recordings'),
+        removeRecording: token => invoke('bandroom_remove_recording',{token}),
         pickEffectsVideo: () => invoke('bandroom_pick_effects_video'),
         openDig: () => invoke('bandroom_dig_open'),
         importDigClip: (id,title) => invoke('bandroom_dig_clip',{id,title}),

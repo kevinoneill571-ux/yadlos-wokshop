@@ -136,6 +136,7 @@
 #band-room .clip-group {display:grid;align-content:start;gap:4px;padding:10px;min-width:0}
 #band-room .clip-group + .clip-group {border-top:1px solid var(--line)}
 #band-room .clip-group h2 {padding:2px 4px}
+#band-room .saved-clip-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px}
 #band-room .clip-group .source {grid-template-columns:49px minmax(0,1fr) auto;cursor:grab}
 #band-room .clip-group .source:active {cursor:grabbing}
 #band-room .pair-tracks {display:grid;gap:5px;padding:0 12px 10px;container:merge-tracks / inline-size}
@@ -250,7 +251,10 @@
 #band-room .library-group {display:grid;gap:8px}
 #band-room .library-group + .library-group {border-top:1px solid var(--line);padding-top:12px}
 #band-room .grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-#band-room .library-item {text-align:left;padding:0;overflow:hidden}
+#band-room .library-card {position:relative;min-width:0}
+#band-room .library-item {width:100%;height:100%;text-align:left;padding:0;overflow:hidden}
+#band-room button.library-trash {display:grid;place-items:center;width:24px;min-height:24px;padding:0;color:var(--rose);border-radius:6px}
+#band-room .library-card .library-trash {position:absolute;right:6px;top:6px}
 #band-room .library-item span {display:block}
 #band-room .library-image {height:clamp(102px,17vw,174px);display:grid!important;place-items:center;background-color:var(--audio)}
 #band-room .library-meta {padding:10px;overflow-wrap:anywhere}
@@ -309,15 +313,16 @@
         <div class="preview-title"><h2>Preview</h2><p class="preview-filename" data-frame-label></p></div>
         <select data-ratio-select aria-label="Preview aspect ratio"><option>16:9</option><option>9:16</option><option>1:1</option></select>
       </div>
-      <div class="stage"><div class="viewfinder shot" data-viewfinder role="group" aria-label="Sample band rehearsal still">
-        <video data-studio-video playsinline preload="metadata" hidden aria-label="Imported video preview"></video>
+      <p class="small section-head" data-studio-empty hidden>Import or open a recording from the File Library.</p>
+      <div class="stage" data-studio-stage><div class="viewfinder shot" data-viewfinder role="group" aria-label="Sample band rehearsal still">
+        <video data-studio-video muted playsinline preload="metadata" hidden aria-label="Imported video preview"></video>
         <audio data-studio-audio preload="metadata" hidden></audio>
         <div class="studio-audio-thumbnail" data-studio-audio-thumbnail aria-hidden="true" hidden></div>
       </div></div>
-      <div class="transport"><button data-play aria-label="Play preview"><i data-lucide="play" aria-hidden="true"></i></button><input type="range" min="0" value="0" step="1" data-scrub aria-label="Scrub preview"><span class="small mono" data-time></span></div>
+      <div class="transport" data-studio-transport><button data-play aria-label="Play preview"><i data-lucide="play" aria-hidden="true"></i></button><input type="range" min="0" value="0" step="1" data-scrub aria-label="Scrub preview"><span class="small mono" data-time></span></div>
     </section>
   </div>
-  <section class="surface" aria-label="Source timeline">
+  <section class="surface" data-studio-timeline aria-label="Source timeline">
     <div class="spread section-head">
       <div class="cluster"><h2>click &amp; drag start/end points</h2><span class="small mono" data-source-total></span></div>
       <span class="small mono" data-window-duration></span>
@@ -393,7 +398,7 @@
   <iframe class="dig-frame" title="Crate Digger" data-dig-frame sandbox="allow-scripts allow-same-origin allow-forms allow-downloads" referrerpolicy="no-referrer" hidden></iframe>
 </section>
 <section class="body" data-page="clips" aria-label="Clip Library" hidden>
-  <div class="spread title"><h1>Drag Clips to Merge</h1><div class="cluster title-actions"><span class="small" data-library-clip-count></span><button type="button" class="primary icontext clip-export" data-export-clip disabled>Export Clip</button></div></div>
+  <div class="spread title"><h1>Drag Clips to Merge</h1><div class="cluster title-actions"><span class="small" data-library-clip-count role="status"></span><button type="button" class="primary icontext clip-export" data-export-clip disabled>Export Clip</button></div></div>
   <div class="clip-layout">
     <section class="surface clip-bin" aria-label="Saved clips">
       <div class="section-head"><h2>Saved clips</h2><p class="small">Click or drag clips into Merge. Drag clips left or right to reorder them, or drag their In and Out handles to trim.</p></div>
@@ -439,7 +444,7 @@
     </div>
   </div>
   <div class="effects-layout">
-    <section class="surface fx-result" aria-label="Composited video with source audio">
+    <section class="surface fx-result" aria-label="Composited video">
       <div class="spread section-head">
         <div class="cluster"><h2>Result</h2><span class="small" data-fx-preview-source></span></div>
         <span class="small" data-fx-layer-name></span>
@@ -448,7 +453,7 @@
         <div class="fx-frame">
           <p class="small fx-empty" data-fx-empty>Choose a source video in Inputs or merge clips in Clip Library.</p>
           <div class="fx-layer" data-fx-dry-layer hidden>
-            <video data-fx-dry-video crossorigin="anonymous" playsinline hidden aria-label="Original video"></video>
+            <video data-fx-dry-video crossorigin="anonymous" muted playsinline hidden aria-label="Original video"></video>
             <canvas data-fx-dry-grade aria-hidden="true" hidden></canvas>
           </div>
           <div class="fx-layer" data-fx-wet-layer hidden>
@@ -480,7 +485,7 @@
             <span><strong class="mono" data-fx-dry-level>60%</strong><span class="small">Dry · Source video</span></span>
             <span><strong class="mono" data-fx-wet-level>40%</strong><span class="small">Wet · Visualizer</span></span>
           </div>
-          <p class="small">Audio comes from the source video.</p>
+          <p class="small" data-fx-audio-note>Choose a soundtrack in Clip Library, then merge it with your video.</p>
         </div>
       </section>
       <section class="surface dry-color-panel" aria-label="Dry video color">
@@ -584,7 +589,8 @@
   const studioAudio = $('studio-audio');
   let studioPlayer;
 
-  const fileLibraryRecordings = () => recordings.filter(recording => !recording.libraryClip);
+  const removingRecordings = new Set();
+  const fileLibraryRecordings = () => recordings.filter(recording => !recording.libraryClip && !recording.removedFromLibrary);
   const sourceById = id => recordings.find(recording => recording.id === id);
   const source = () => sourceById(sourceId);
   const duration = clip => clip.end - clip.start;
@@ -597,7 +603,7 @@
     const minutes = pad(Math.floor(seconds / 60) % 60);
     return (showHours ? pad(Math.floor(seconds / 3600)) + ':' : '') + minutes + ':' + pad(seconds % 60);
   }
-  const sourceLength = () => source().length || 60;
+  const sourceLength = () => source() ? source().length || 60 : 0;
   function sourceTime(seconds) {
     return (source().asset ? clipTime : timestamp)(seconds,sourceLength() >= 3600);
   }
@@ -730,6 +736,14 @@
   function clearLibrarySearch() {
     $('search').value = '';
   }
+  function libraryTrashButton(label) {
+    const button = make('button','library-trash');
+    button.type = 'button';
+    button.title = label;
+    button.setAttribute('aria-label',label);
+    button.append(icon('trash-2'));
+    return button;
+  }
   function renderLibrary() {
     const search = $('search').value.trim().toLowerCase();
     const files = fileLibraryRecordings();
@@ -747,6 +761,7 @@
         group.append(make('p','small',search ? 'No matching ' + type + ' files.' : 'No ' + type + ' files yet.'));
       }
       for (const recording of items) {
+        const card = make('div','library-card');
         const item = make('button','library-item');
         const metadata = make('span','library-meta');
         const detail = recording.owner + ' · ' + (recording.length ? timestamp(recording.length) + ' · ' : '') + recording.format + ' · ' + recording.size;
@@ -756,10 +771,50 @@
         metadata.append(title,make('span','small',detail));
         item.append(thumb(recording,true),metadata);
         item.addEventListener('click',() => openSourceInStudio(recording.id));
-        group.append(item);
+        const remove = libraryTrashButton('Remove ' + recording.name + ' from File Library');
+        remove.dataset.removeRecording = recording.id;
+        remove.disabled = removingRecordings.has(recording.id);
+        remove.addEventListener('click',() => removeLibraryRecording(recording,remove));
+        card.append(item,remove);
+        group.append(card);
       }
     }
     refreshIcons();
+  }
+  async function removeLibraryRecording(recording,button) {
+    const {id,asset,name,type} = recording;
+    if (removingRecordings.has(id) || recording.removedFromLibrary) return;
+    removingRecordings.add(id);
+    button.disabled = true;
+    const status = $('library-status');
+    try {
+      if (nativeVisuals && asset && !recording.origin) await nativeVisuals.removeRecording(asset);
+      recording.removedFromLibrary = true;
+      const usesSource = clip => clip.source === id;
+      if (!savedClips.some(usesSource) && !picked[type].some(usesSource)) {
+        recordings.splice(recordings.indexOf(recording),1);
+        nativeMedia.delete(id);
+      }
+      if (id === latestDigRecording) {
+        latestDigRecording = undefined;
+        $('dig-import-feedback').hidden = true;
+      }
+      if (id === sourceId) {
+        const files = fileLibraryRecordings();
+        selectSource((files.find(file => file.type === type) || files[0])?.id);
+        if (currentPage === 'studio') renderSources();
+      }
+      status.textContent = 'Removed “' + name + '” from the File Library.';
+    } catch (error) {
+      status.textContent = error?.message || String(error);
+    } finally {
+      removingRecordings.delete(id);
+      if (currentPage === 'library') {
+        const restoreFocus = document.activeElement === button;
+        renderLibrary();
+        if (restoreFocus) $('search').focus();
+      }
+    }
   }
   function openSourceInStudio(id) {
     selectSource(id);
@@ -773,8 +828,9 @@
       if (wholeFileRestore) windowSeconds = wholeFileRestore.windowSeconds;
       wholeFileRestore = undefined;
       pendingIn = null;
+      $('grab-feedback').hidden = true;
       inPoint = id === 3 ? 8004 : id === 1 ? 3900 : 0;
-      outPoint = source().origin === 'Dig' ? sourceLength() : Math.min(sourceLength(),inPoint + 30);
+      outPoint = source()?.origin === 'Dig' ? sourceLength() : Math.min(sourceLength(),inPoint + 30);
       centerWindow(inPoint + 15);
     }
     $('trim-status').textContent = '';
@@ -811,6 +867,11 @@
     windowStart = clamp(Math.round(position - windowLength() / 2),0,sourceLength() - windowLength());
   }
   function renderSourceWindow() {
+    $('studio-timeline').hidden = !source();
+    if (!source()) {
+      updateClipActions();
+      return;
+    }
     const length = windowLength();
     windowStart = clamp(windowStart,0,sourceLength() - length);
     const end = windowStart + length;
@@ -935,12 +996,21 @@
     renderStudioPlayback(false);
   }
   function renderPreview() {
+    const shown = source();
+    $('studio-empty').hidden = Boolean(shown);
+    $('studio-stage').hidden = !shown;
+    $('studio-transport').hidden = !shown;
+    $('ratio-select').disabled = !shown;
+    if (!shown) {
+      studioPlayer = undefined;
+      $('frame-label').textContent = '';
+      return;
+    }
     const length = sourceLength();
     updateSourceCursor();
     $('time').textContent = timestamp(sourceCursor,length >= 3600) + ' / ' + timestamp(length);
     $('scrub').max = length;
     $('scrub').value = sourceCursor;
-    const shown = source();
     const isAudio = shown.type === 'audio';
     const sourceURL = nativeMedia.get(shown.id);
     studioPlayer = sourceURL ? (isAudio ? studioAudio : studioVideo) : undefined;
@@ -972,6 +1042,10 @@
     });
   }
   function renderStudio() {
+    if (!source()) {
+      const [first] = fileLibraryRecordings();
+      if (first) selectSource(first.id);
+    }
     renderSources();
     renderPreview();
   }
@@ -1187,7 +1261,7 @@
     });
   }
   function updateClipActions() {
-    const disabled = clipAction || pendingIn !== null || outPoint <= inPoint;
+    const disabled = !source() || clipAction || pendingIn !== null || outPoint <= inPoint;
     $('cut-clip').disabled = disabled;
     $('grab').disabled = disabled;
   }
@@ -1333,6 +1407,7 @@
     if (event.key !== ' ' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
     if (all('dialog').some(dialog => dialog.open)) return;
     if (currentPage === 'library' || currentPage === 'dig') return;
+    if (currentPage === 'studio' && !source()) return;
     if (event.target.closest?.('input:not([type="range"]), select, textarea, button:not([data-handle]):not([data-play]):not([data-source-play]):not([data-pair-play]):not([data-fx-play]):not([data-view="effects"][aria-current="page"]):not([data-saved-clip][aria-pressed="true"]), [contenteditable]')) return;
     event.preventDefault();
     if (event.repeat) return;
@@ -1425,7 +1500,8 @@
     }
   });
   function renderClipLibrary() {
-    $('library-clip-count').textContent = savedClips.length + ' saved clips';
+    const count = savedClips.length;
+    $('library-clip-count').textContent = count + (count === 1 ? ' saved clip' : ' saved clips');
     $('export-clip').disabled = !savedClips.length;
     for (const track of ['video','audio']) {
       const group = one('[data-library-track="' + track + '"]');
@@ -1433,6 +1509,7 @@
       for (const clip of savedClips) {
         const recording = sourceById(clip.source);
         if (recording.type !== track) continue;
+        const row = make('div','saved-clip-row');
         const button = make('button','source');
         const label = make('span');
         button.dataset.savedClip = clip.id;
@@ -1440,7 +1517,22 @@
         label.append(make('strong','',recording.name),make('small','small mono',clipRange(clip)));
         button.append(thumb(recording,false),label,make('span','small mono',clipTime(duration(clip))));
         bindMergeDrag(button,clip,recording);
-        group.append(button);
+        const remove = libraryTrashButton('Remove ' + recording.name + ' (' + clipRange(clip) + ') from Clip Library');
+        remove.dataset.removeClip = clip.id;
+        remove.addEventListener('click',() => {
+          const index = savedClips.indexOf(clip);
+          if (index < 0) return;
+          const rowIndex = [...group.children].indexOf(row);
+          const neighbor = group.children[rowIndex + 1] || group.children[rowIndex - 1];
+          const neighborId = neighbor?.children[1].dataset.removeClip;
+          savedClips.splice(index,1);
+          renderClipLibrary();
+          const focusTarget = neighborId && one('[data-remove-clip="' + neighborId + '"]');
+          const fallback = savedClips.length ? $('export-clip') : one('nav [data-view="clips"]');
+          (focusTarget || fallback).focus();
+        });
+        row.append(button,remove);
+        group.append(row);
       }
     }
     refreshIcons();
@@ -1539,7 +1631,6 @@
       const recording = segment && sourceById(segment.clip.source);
       const frame = $('pair-frame');
       media.hidden = !segment;
-      media.muted = Boolean(audition.audioEnd);
       frame.dataset.shot = recording?.shot || '';
       $('pair-empty').hidden = Boolean(audition.videoEnd);
       $('pair-empty').textContent = audition.audioEnd ? 'Audio preview' : 'Drop audio and video clips onto the tracks below.';
@@ -1930,6 +2021,7 @@
     return bar;
   }
   function assignMergeClip(clip,repeat = false) {
+    if (!savedClips.includes(clip)) return;
     const track = sourceById(clip.source).type;
     const clips = picked[track];
     const alreadyQueued = clips.some(item => item.id === clip.id);
@@ -2051,10 +2143,11 @@
     $('merge-submit').disabled = disabled;
     $('pair-effects').disabled = disabled;
   }
-  function setEffectsVideo(recording) {
+  function setEffectsVideo(recording, hasSoundtrack = false) {
     pauseEffects();
     stopDryColorPreview();
-    effects.video = recording;
+    nativeVisuals?.audio(null);
+    effects.video = {...recording,hasSoundtrack};
     effects.position = 0;
     dryColor = {...neutralColor};
     updateDryColorControls();
@@ -2080,12 +2173,12 @@
       const audioSelection = audio.map(({clip}) => exportSelection(clip,'audio'));
       if (addEffects) {
         const recording = await nativeVisuals.mergeForEffects(videoSelection,audioSelection);
-        setEffectsVideo({...recording,name:'Merged clip'});
+        setEffectsVideo({...recording,name:'Merged clip'},true);
         $('merge-status').textContent = '';
         showPage('effects');
       } else {
         const saved = await nativeVisuals.merge(videoSelection,audioSelection,$('merge-format').value);
-        if (saved) setEffectsVideo(saved.recording);
+        if (saved) setEffectsVideo(saved.recording,true);
         $('merge-status').textContent = saved ? 'Saved ' + saved.path : 'Save canceled.';
       }
     } catch (error) {
@@ -2111,7 +2204,7 @@
   });
 
   function updateNativeVisuals() {
-    nativeVisuals?.update(currentPage,Boolean(effects.video && !effects.overlayURL),Boolean(effects.timer));
+    nativeVisuals?.update(currentPage,Boolean(effects.video && !effects.overlayURL),Boolean(effects.timer && effects.video?.hasSoundtrack));
   }
   function effectsLength() {
     return effects.video?.duration ?? 0;
@@ -2233,6 +2326,9 @@
     $('fx-overlay-inputs').hidden = !ready;
     $('fx-choose-source').disabled = effects.pickingVideo;
     dry.hidden = !ready;
+    dry.muted = !video?.hasSoundtrack;
+    $('fx-audio-note').textContent = video?.hasSoundtrack ? 'Audio comes from your Merge tracks.' :
+      'Choose a soundtrack in Clip Library, then merge it with your video.';
     if (video && dry.src !== video.url) dry.src = video.url;
     $('fx-layer-name').textContent = ready ? (overlay ? effects.overlayName : 'Live') : '';
     $('fx-use-live').hidden = !nativeVisuals || !overlay;
@@ -2247,7 +2343,7 @@
     seekEffectMedia();
   }
   function playEffectMedia(media) {
-    if (media === $('fx-dry-video')) nativeVisuals?.audio(media);
+    if (media === $('fx-dry-video') && effects.video?.hasSoundtrack) nativeVisuals?.audio(media);
     const result = media.play();
     result?.catch(() => {
       if (effects.timer) {
@@ -2485,7 +2581,7 @@
     $('fx-export-cancel').hidden = false;
     status.textContent = 'Choose where to save the MP4…';
     const capture = {
-      canvas,media:original,duration,
+      canvas,media:effects.video.hasSoundtrack ? original : null,duration,
       signal:controller.signal,
       async prepare(signal) {
         status.textContent = 'Preparing the preview…';

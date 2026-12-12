@@ -327,15 +327,6 @@ private func cutVideo(_ clip: Clip, output: URL) async throws {
     }
     let duration = try await insert(clip, source: picture, destination: track, limit: clip.duration)
     track.preferredTransform = try await picture.load(.preferredTransform)
-    if let sound = try await source.loadTracks(withMediaType: .audio).first {
-        let range = try await sound.load(.timeRange)
-        if clip.loop || (range.start < clip.start + duration && CMTimeRangeGetEnd(range) > clip.start) {
-            guard let audio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
-                throw Failure("Could not include the video's audio.")
-            }
-            try await insert(clip, source: sound, destination: audio, limit: duration, preserveOffset: true)
-        }
-    }
     let type: AVFileType = output.pathExtension.lowercased() == "mov" ? .mov : .mp4
     try await writeVideo(composition, output: output, duration: duration, type: type)
 }
@@ -410,13 +401,12 @@ private func writeWave(_ asset: AVAsset, track: AVAssetTrack, duration: CMTime, 
     }
 }
 
-private func finalize(_ path: String, requested: String, output: URL) async throws {
+private func finalize(_ path: String, requested: String, audioMode: String, output: URL) async throws {
     guard let length = Double(requested), length.isFinite, length > 0 else { throw Failure("Invalid capture duration.") }
     let recording = media(path)
-    guard try await !recording.loadTracks(withMediaType:.video).isEmpty,
-          try await !recording.loadTracks(withMediaType:.audio).isEmpty else {
-        throw Failure("The recording did not contain both video and audio.")
-    }
+    guard try await !recording.loadTracks(withMediaType:.video).isEmpty else { throw Failure("The recording did not contain video.") }
+    let hasAudio = try await !recording.loadTracks(withMediaType:.audio).isEmpty
+    guard hasAudio == (audioMode == "audio") else { throw Failure("The recording did not contain the expected soundtrack.") }
     let available = try await recording.load(.duration)
     let requested = CMTime(seconds:length,preferredTimescale:60000)
     let duration = CMTimeMinimum(available,requested)
@@ -457,8 +447,8 @@ private struct Main {
                 try await waveform(Clip(path:args[1], start:args[2], end:args[3], loop:args[4]))
             case ("filmstrip",5):
                 try await filmstrip(Clip(path:args[1], start:args[2], end:args[3], loop:args[4]))
-            case ("finalize",4):
-                try await finalize(args[1],requested:args[2],output:URL(fileURLWithPath:args[3]))
+            case ("finalize",5):
+                try await finalize(args[1],requested:args[2],audioMode:args[3],output:URL(fileURLWithPath:args[4]))
             case ("cut-audio",6):
                 try await cutAudio(
                     Clip(path:args[1], start:args[2], end:args[3], loop:args[4]),
