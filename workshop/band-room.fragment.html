@@ -357,8 +357,6 @@
         </div>
       </div>
       <div class="time-controls">
-        <label class="small">Jump to <input class="time-field" data-jump aria-label="Jump to source time" placeholder="HH:MM:SS"></label>
-        <button data-go>Go</button>
         <label class="small">In <input class="time-field" data-in aria-label="Trim start"></label>
         <label class="small">Out <input class="time-field" data-out aria-label="Trim end"></label>
       </div>
@@ -586,7 +584,7 @@
   const preferences = {fit:'cover'};
   let sourceId = 3, inPoint = 8004, outPoint = 8034;
   let sourceCursor = inPoint, windowStart = 7974, pendingIn = null, windowSeconds = 60;
-  let trimDrag = null, panDrag = null, wholeFileRestore;
+  let trimDrag = null, panDrag = null, wholeFileRestore, editingTrimField;
   let timer, nextSource = 4, uploadTimer;
   const studioVideo = $('studio-video');
   const studioAudio = $('studio-audio');
@@ -613,7 +611,13 @@
   const clamp = (value,min,max) => Math.min(Math.max(value,min),max);
   const selectionPosition = () => clamp(sourceCursor,inPoint,outPoint);
   function parseTime(value) {
-    const text = value.trim();
+    let text = value.trim();
+    const compact = /^(\d{3,})(\.\d{1,3})?$/.exec(text);
+    if (compact) {
+      const [,digits,fraction = ''] = compact;
+      const hours = digits.slice(0,-4);
+      text = (hours ? hours + ':' : '') + digits.slice(-4,-2) + ':' + digits.slice(-2) + fraction;
+    }
     if (!/^\d+(?::[0-5]\d){0,2}(?:\.\d{1,3})?$/.test(text)) return NaN;
     return text.split(':').reduce((seconds,part) => seconds * 60 + Number(part),0);
   }
@@ -791,7 +795,7 @@
     }
     $('trim-status').textContent = '';
     $('studio-status').textContent = '';
-    $('jump').value = '';
+    editingTrimField = undefined;
     seekSource(inPoint);
   }
   function renderSources() {
@@ -860,6 +864,9 @@
     updateTrim();
     updateSourceCursor();
   }
+  function trimFieldTime(endpoint) {
+    return clipTime(endpoint === 'in' ? inPoint : outPoint,sourceLength() >= 3600);
+  }
   function updateTrim() {
     const awaitingOut = pendingIn !== null;
     const wholeFile = Boolean(wholeFileRestore);
@@ -870,8 +877,13 @@
     $('in').disabled = wholeFile;
     $('out').disabled = wholeFile;
     updateClipActions();
-    $('in').value = sourceTime(pendingIn ?? inPoint);
-    $('out').value = awaitingOut ? '' : sourceTime(outPoint);
+    for (const endpoint of ['in','out']) {
+      const field = $(endpoint);
+      if (field !== editingTrimField) {
+        field.value = trimFieldTime(endpoint);
+        field.removeAttribute('aria-invalid');
+      }
+    }
     const pointHelp = wholeFile ? 'Entire file selected' : awaitingOut ? 'Click to set Out' : 'Click to set In';
     if ($('point-help').textContent !== pointHelp) $('point-help').textContent = pointHelp;
     const selection = awaitingOut ? 'In at ' + sourceTime(pendingIn) : timestamp(outPoint - inPoint) + ' selected';
@@ -1052,6 +1064,7 @@
     trimDrag = null;
     panDrag = null;
     pendingIn = null;
+    editingTrimField = undefined;
     if (event.target.checked) {
       wholeFileRestore = {inPoint,outPoint,windowStart,windowSeconds};
       inPoint = 0;
@@ -1140,41 +1153,55 @@
       $('source-strip').style.setProperty('--hover-position',pointerFraction(event) * 100 + '%');
     }
   });
-  function jumpToTime() {
-    const position = parseTime($('jump').value);
-    if (!Number.isFinite(position) || position > sourceLength()) {
-      $('trim-status').textContent = 'Enter a time from 00:00 to ' + sourceTime(sourceLength()) + '.';
-      return;
-    }
-    centerWindow(position);
-    seekSource(position);
-    renderSourceWindow();
-    $('jump').value = sourceTime(position);
-    $('trim-status').textContent = '';
-  }
-  $('go').addEventListener('click',jumpToTime);
-  $('jump').addEventListener('keydown',event => { if (event.key === 'Enter') jumpToTime(); });
   for (const endpoint of ['in','out']) {
-    $(endpoint).addEventListener('change', event => {
-      if (wholeFileRestore) return;
-      const value = parseTime(event.target.value);
-      const chosenIn = pendingIn ?? inPoint;
-      const valid = Number.isFinite(value) && (endpoint === 'in' ? value < outPoint : value > chosenIn && value <= sourceLength());
-      if (!valid) {
-        $('trim-status').textContent = 'Enter a time within the source with In before Out.';
-        updateTrim();
+    const field = $(endpoint);
+    field.addEventListener('focus',() => field.select());
+    field.addEventListener('click',() => field.select());
+    field.addEventListener('input',() => {
+      editingTrimField = field;
+      if (field.hasAttribute('aria-invalid')) {
+        field.removeAttribute('aria-invalid');
+        $('trim-status').textContent = '';
+      }
+    });
+    function discardDraft() {
+      if (editingTrimField !== field) return;
+      editingTrimField = undefined;
+      field.removeAttribute('aria-invalid');
+      field.value = trimFieldTime(endpoint);
+      $('trim-status').textContent = '';
+    }
+    field.addEventListener('blur',discardDraft);
+    field.addEventListener('keydown',event => {
+      if (event.isComposing || wholeFileRestore) return;
+      if (event.key === 'Escape' && editingTrimField === field) {
+        event.preventDefault();
+        discardDraft();
+        field.select();
         return;
       }
-      if (endpoint === 'in') inPoint = value;
-      else {
-        inPoint = chosenIn;
-        outPoint = value;
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      const current = endpoint === 'in' ? inPoint : outPoint;
+      const value = field.value.trim() === trimFieldTime(endpoint) ? current : parseTime(field.value);
+      const valid = Number.isFinite(value) && (endpoint === 'in' ? value < outPoint : value > inPoint && value <= sourceLength());
+      if (!valid) {
+        editingTrimField = field;
+        field.setAttribute('aria-invalid','true');
+        $('trim-status').textContent = 'Enter a time within the source with In before Out.';
+        field.select();
+        return;
       }
+      editingTrimField = undefined;
+      field.removeAttribute('aria-invalid');
+      if (endpoint === 'in') inPoint = value;
+      else outPoint = value;
       pendingIn = null;
       if (value < windowStart || value > windowStart + windowLength()) centerWindow(value);
       seekSource(selectionPosition());
       renderSourceWindow();
       $('trim-status').textContent = '';
+      field.select();
     });
   }
   function updateClipActions() {

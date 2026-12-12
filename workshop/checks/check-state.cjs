@@ -28,6 +28,7 @@ class Element {
   get isConnected() { return candidates(mock).includes(this); }
   get clientWidth() { return this.className === 'pair-artwork' ? 420 : 0; }
   focus() {}
+  select() { this.selections = (this.selections ?? 0) + 1; }
   play() { this.paused = false; return Promise.resolve(); }
   pause() { this.paused = true; }
   setPointerCapture(id) { this.capturedPointer = id; }
@@ -35,6 +36,7 @@ class Element {
   append(...nodes) { this.children.push(...nodes); }
   replaceChildren(...nodes) { this.children = nodes; }
   setAttribute(key,value) { this.attributes[key] = value; }
+  hasAttribute(key) { return Object.hasOwn(this.attributes,key); }
   removeAttribute(key) {delete this.attributes[key];}
   remove() {}
   addEventListener(event, fn) { this.events[event] = fn; }
@@ -103,10 +105,55 @@ vm.runInNewContext(script,browser);
   assert.equal($('source-media').children[0].children.length,160);
   assert.equal($('source-total').textContent,'05:00:00 total');
   assert.equal($('source-zoom'),undefined);
+  assert.equal($('jump'),undefined);
+  assert.equal($('go'),undefined);
   assert.equal($('window-duration').textContent,'01:00 visible');
   assert.match(fs.readFileSync('workshop/band-room.fragment.html','utf8'),/<h3>Playhead<\/h3>\s*<button[^>]*data-source-play/);
   function selectionTimes() { return [$('in').value,$('out').value,$('source-position').value]; }
   const originalSelection = selectionTimes();
+  const pressTrimKey = (edge,key,options = {}) => {
+    let prevented = false;
+    $(edge).fire('keydown',{key,preventDefault() { prevented = true; },...options});
+    return prevented;
+  };
+  $('in').fire('focus');
+  $('out').fire('click');
+  assert.equal($('in').selections,1);
+  assert.equal($('out').selections,1);
+  $('in').value = '02:13:30';
+  $('in').fire('input');
+  $('in').fire('change');
+  assert.equal($('source-scrub').min,8004);
+  assert.equal(pressTrimKey('in','Enter',{isComposing:true}),false);
+  $('in').fire('blur');
+  assert.deepEqual(selectionTimes(),originalSelection);
+  $('out').value = 'bad time';
+  $('out').fire('input');
+  assert.equal(pressTrimKey('out','Enter'),true);
+  assert.equal($('out').attributes['aria-invalid'],'true');
+  assert.equal($('source-scrub').max,8034);
+  assert.equal(pressTrimKey('out','Escape'),true);
+  assert.equal($('out').attributes['aria-invalid'],undefined);
+  assert.deepEqual(selectionTimes(),originalSelection);
+  $('out').value = '021350';
+  pressTrimKey('out','Enter');
+  assert.equal($('out').value,'02:13:50');
+  assert.equal($('source-scrub').max,8030);
+  $('out').value = originalSelection[1];
+  pressTrimKey('out','Enter');
+  $('in').value = '0130';
+  $('in').fire('input');
+  assert.equal($('source-scrub').min,8004);
+  pressTrimKey('in','Enter');
+  assert.equal($('in').value,'00:01:30');
+  assert.equal($('source-scrub').min,90);
+  $('in').value = '0160';
+  pressTrimKey('in','Enter');
+  assert.equal($('in').attributes['aria-invalid'],'true');
+  assert.equal($('source-scrub').min,90);
+  $('in').value = originalSelection[0];
+  pressTrimKey('in','Enter');
+  assert.deepEqual(selectionTimes(),originalSelection);
   const toggleEntireFile = checked => {
     $('entire-file').checked = checked;
     $('entire-file').fire('change');
@@ -165,8 +212,8 @@ vm.runInNewContext(script,browser);
   strip.fire('click',{button:2,clientX:220});
   assert.equal($('point-help').textContent,'Click to set In');
   strip.fire('click',{button:0,clientX:220});
-  assert.equal($('in').value,'02:13:06');
-  assert.equal($('out').value,'');
+  assert.equal($('in').value,originalSelection[0]);
+  assert.equal($('out').value,originalSelection[1]);
   assert.equal($('point-help').textContent,'Click to set Out');
   assert.equal($('grab').disabled,true);
   assert.equal($('source-scrub').disabled,true);
@@ -242,7 +289,7 @@ vm.runInNewContext(script,browser);
   pressSpace();
   assert.equal($('source-scrub').value,8023);
   assert.equal(playbackTick,undefined);
-  assert.equal(pressSpace({closest: () => $('jump')}),false);
+  assert.equal(pressSpace({closest: () => $('in')}),false);
   advance(400);
   $('source-scrub').value = '8000';
   $('source-scrub').fire('input');
@@ -345,14 +392,19 @@ vm.runInNewContext(script,browser);
   assert.equal($('pan').disabled,true);
   assert.equal(left.disabled,true);
   assert.equal(right.disabled,true);
+  const previousIn = $('in').value;
   $('out').value = '04:47:08';
-  $('out').fire('change');
+  $('out').fire('input');
+  assert.equal($('source-scrub').max,9057);
+  assert.equal(pressTrimKey('out','Enter'),true);
+  assert.equal($('source-scrub').max,17228);
+  assert.equal($('in').value,previousIn);
   $('in').value = '04:47:00';
-  $('in').fire('change');
+  pressTrimKey('in','Enter');
   $('grab').fire('click');
   assert.match($('grab-status').textContent,/Saved 00:08 from Rehearsal · Board Mix/);
   $('in').value = '04:47:05';
-  $('in').fire('change');
+  pressTrimKey('in','Enter');
   videoSource.fire('click');
   assert.equal(audioSources.children[0],audioSource);
   assert.equal(videoSources.children[0],videoSource);
@@ -364,9 +416,9 @@ vm.runInNewContext(script,browser);
   assert.equal($('source-total').textContent,'05:00:00 total');
   assert.ok($('source-media').children.some(element => element.className === 'shot'));
   $('in').value = '00:00:00';
-  $('in').fire('change');
+  pressTrimKey('in','Enter');
   $('out').value = '00:14';
-  $('out').fire('change');
+  pressTrimKey('out','Enter');
   assert.equal($('out').value,'00:00:14');
   $('grab').fire('click');
   assert.match($('grab-status').textContent,/Saved 00:14 from Rehearsal · Wide camera/);
@@ -891,9 +943,9 @@ vm.runInNewContext(script,browser);
   assert.equal($('out').value,'00:48.5');
   assert.equal($('source-media').children[0].children.length,160);
   $('in').value = '00:05';
-  $('in').fire('change');
+  pressTrimKey('in','Enter');
   $('out').value = '00:13';
-  $('out').fire('change');
+  pressTrimKey('out','Enter');
   const nameDialog = mock.querySelector('[data-dialog="clip-name"]');
   nameDialog.querySelector = () => new Element('button');
   $('clip-name').select = () => {};
@@ -955,5 +1007,5 @@ vm.runInNewContext(script,browser);
   assert.equal($('in').value,'00:00:00');
   assert.equal($('out').value,'05:00:00');
 
-  console.log('Passed multi-clip track sequencing, trimmed video artwork, shared track fit and compact clip editing, empty Effects state, both merge handoffs, save cancellation, overlay import, dry color preview and export, wet/dry endpoints and intermediate blend, audio continuity, local overlay synchronization, Playhead heading and selection stability while panning, reduced drag sensitivity, one-second arrows, full-range track jumps, independent captured clips, merge drag-and-drop and click pairing, both preview tracks, merge single-press pause and double-press restart, audible preview transport, stop boundaries, double-Space replay from In and single-Space pause at the current position, Play from the current position, Space pause and resume, stop at Out, selection-bound scrubbing, independent panning, both drag handles, endpoint crossing bounds, preserved viewport, two-click selection and keyboard handle adjustment, selection-centered wheel zoom, selection-preserving scrollbar, five-hour zoom, exact trim fields, end-of-source bounds, audio waveform, video strip, trim, source-only Studio, entire-file selection and restore, Dig to File Library to Studio trimming, grouped File Library and search, individual Clip Library exports, and sample upload checks.');
+  console.log('Passed multi-clip track sequencing, trimmed video artwork, shared track fit and compact clip editing, empty Effects state, both merge handoffs, save cancellation, overlay import, dry color preview and export, wet/dry endpoints and intermediate blend, audio continuity, local overlay synchronization, Playhead heading and selection stability while panning, reduced drag sensitivity, one-second arrows, full-range track jumps, independent captured clips, merge drag-and-drop and click pairing, both preview tracks, merge single-press pause and double-press restart, audible preview transport, stop boundaries, double-Space replay from In and single-Space pause at the current position, Play from the current position, Space pause and resume, stop at Out, selection-bound scrubbing, independent panning, both drag handles, endpoint crossing bounds, preserved viewport, two-click selection and keyboard handle adjustment, selection-centered wheel zoom, selection-preserving scrollbar, five-hour zoom, Enter-only trim fields with compact timecodes, end-of-source bounds, audio waveform, video strip, trim, source-only Studio, entire-file selection and restore, Dig to File Library to Studio trimming, grouped File Library and search, individual Clip Library exports, and sample upload checks.');
 })().catch(error => {console.error(error); process.exitCode = 1;});
