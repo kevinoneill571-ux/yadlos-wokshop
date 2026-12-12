@@ -1,4 +1,4 @@
-<div id="band-room" aria-label="Yadlo's Wokshop">
+<div id="band-room" aria-label="Yadlo's Workshop">
 <style>
 #band-room {
   --shell: light-dark(#f3efff,#13102a); --panel: light-dark(#fbf8ff,#21183e);
@@ -37,14 +37,11 @@
 #band-room .logomark {display:grid;place-items:center;width:31px;height:31px;border-radius:9px;background:var(--rose);color:var(--panel)}
 #band-room nav {display:flex;flex-wrap:wrap;gap:4px;flex:1}
 #band-room nav button[aria-current="page"] {background:var(--raised);border-color:var(--line);color:var(--accent);font-weight:650}
-#band-room .team {display:flex;padding-left:7px}
-#band-room .avatar {display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:2px solid var(--shell);margin-left:-6px;background:var(--clip);font-size:11px;font-weight:700}
-#band-room .avatar:nth-child(2){background:var(--audio)}
-#band-room .avatar:nth-child(3){background:var(--raised)}
 #band-room .body {padding:16px;display:grid;gap:13px}
 #band-room .title {padding:2px 0 0}
 #band-room .title .small {margin-bottom:3px}
 #band-room .title-actions {align-self:end}
+#band-room .clip-export {--accent:light-dark(#654095,#b58aef);--on-accent:light-dark(#fff5eb,#21183e)}
 #band-room .dig-frame {width:100%;height:calc(100dvh - 125px);min-height:420px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 #band-room .dig-status {padding:24px}
 #band-room .editor {display:grid;grid-template-columns:minmax(245px,34%) minmax(0,1fr);gap:12px}
@@ -65,6 +62,12 @@
 #band-room [data-shot="3"] {background-size:auto 135%;background-position:24% 45%}
 #band-room .source-detail {padding:10px 12px;border-top:1px solid var(--line);display:grid;gap:3px}
 #band-room .source-tools {padding:9px 12px 12px;display:grid;gap:7px}
+#band-room .source-clip-summary {align-items:end}
+#band-room .source-clip-actions {display:grid;justify-items:end;gap:4px}
+#band-room .entire-file-option {font-size:22px;line-height:1.2;min-height:34px;padding-inline:4px;cursor:pointer}
+#band-room .entire-file-option input {width:24px;height:24px;margin:0;accent-color:var(--accent);cursor:inherit}
+#band-room .source-strip.whole-file {cursor:default}
+#band-room .source-strip.whole-file:hover::after {display:none}
 #band-room .source-strip {position:relative;display:flex;align-items:stretch;height:64px;overflow:hidden;border-radius:6px;background:var(--raised);cursor:crosshair}
 #band-room .source-media {display:flex;align-items:stretch;width:100%;pointer-events:none}
 #band-room .source-strip .wave {width:100%;height:100%;padding-inline:3px;pointer-events:none}
@@ -136,29 +139,48 @@
 #band-room .clip-group h2 {padding:2px 4px}
 #band-room .clip-group .source {grid-template-columns:49px minmax(0,1fr) auto;cursor:grab}
 #band-room .clip-group .source:active {cursor:grabbing}
-#band-room .pair-tracks {display:grid;gap:5px;padding:0 12px 10px}
-#band-room .pair-lane {display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;align-items:center}
-#band-room .pair-slot {min-width:0;min-height:40px;display:flex;align-items:stretch;border:1px dashed var(--line);border-radius:6px;background:var(--raised)}
+#band-room .pair-tracks {display:grid;gap:5px;padding:0 12px 10px;container:merge-tracks / inline-size}
+#band-room .pair-lane,#band-room .pair-ruler-row {display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;align-items:center}
+#band-room .pair-ruler {display:flex;justify-content:space-between;align-items:end;padding:0 1px 3px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:11px}
+@container merge-tracks (max-width:440px){
+  #band-room .pair-ruler span:nth-child(even) {display:none}
+}
+#band-room .pair-slot {min-width:0;min-height:40px;display:flex;align-items:stretch;overflow:hidden;border:1px dashed var(--line);border-radius:6px;background:var(--raised)}
 #band-room .pair-slot > .small {align-self:center;padding:4px 7px}
-#band-room .pair-slot.is-filled {border-style:solid;background:var(--panel)}
-#band-room .pair-slot.is-sequenced {overflow-x:auto}
-#band-room .pair-slot.is-sequenced .pair-bar {flex:0 0 var(--pair-segment-width);min-width:205px;cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none}
-#band-room .pair-bar + .pair-bar {border-inline-start:1px solid var(--line)}
+#band-room .pair-slot.is-filled {border-style:solid;background:repeating-linear-gradient(135deg,var(--shell) 0 5px,var(--panel) 5px 6px)}
+#band-room .pair-slot.is-sequenced .pair-bar {cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+#band-room .pair-bar + .pair-bar {box-shadow:inset 1px 0 var(--line)}
 #band-room button.pair-remove,#band-room button.pair-reorder {width:24px;min-height:24px;flex:none;padding:0}
 #band-room button.pair-reorder {cursor:grab;touch-action:none}
-#band-room .pair-bar {position:relative;display:grid;gap:4px;width:100%;min-width:0;padding:5px 7px}
+#band-room .pair-bar {position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:26px 44px;align-content:center;gap:4px;height:82px;flex:0 0 var(--pair-segment-width,100%);min-width:0;overflow:hidden;background:var(--panel);container:merge-segment / inline-size}
+#band-room .pair-bar > header,#band-room .pair-bar > .pair-range {margin-inline:min(6px,5cqw)}
+#band-room button.pair-compact-edit {display:none;position:absolute;inset:0;z-index:2;border:0;padding:4px 2px;background:transparent;color:var(--ink);text-align:left;align-content:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+#band-room button.pair-compact-edit:focus-visible {outline-offset:-2px}
+#band-room .pair-editor-bar {width:100%}
+#band-room [data-dialog="pair-editor"] {width:min(calc(100% - 26px),520px)}
+#band-room .pair-editor-content {min-width:0}
+@container merge-segment (max-width:128px){
+  #band-room .pair-bar > header {visibility:hidden}
+  #band-room .pair-bar .pair-trim-handle {display:none}
+  #band-room button.pair-compact-edit {display:grid}
+  #band-room .pair-compact-edit span {min-width:0;overflow:hidden;text-overflow:ellipsis}
+  #band-room .pair-filmstrip img:not([hidden]) ~ img {display:none}
+}
 #band-room .pair-bar[data-pair-reordering] {opacity:.4;cursor:grabbing}
 #band-room .pair-bar[data-insert-side]::after {content:'';position:absolute;inset-block:3px;width:3px;border-radius:2px;background:var(--accent);pointer-events:none;z-index:3}
 #band-room .pair-bar[data-insert-side="before"]::after {left:0}
 #band-room .pair-bar[data-insert-side="after"]::after {right:0}
 #band-room .pair-bar header {padding:0;border:0;gap:6px;justify-content:space-between;flex-wrap:nowrap}
-#band-room .pair-bar strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#band-room .pair-bar strong {font-size:12px}
-#band-room .pair-range {position:relative;width:var(--clip-width);min-width:min(72px,100%);height:44px;border-radius:5px;overflow:hidden;background:var(--retained);--retained:var(--clip)}
+#band-room .pair-bar strong,#band-room .pair-bar header .mono {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#band-room .pair-bar strong {font-size:12px;flex:1 1 auto}
+#band-room .pair-range {position:relative;min-width:0;height:44px;border-radius:5px;overflow:hidden;background:var(--retained);--retained:var(--clip)}
 #band-room .pair-bar.audio .pair-range {--retained:var(--audio)}
 #band-room .pair-artwork {color:var(--signal);position:absolute;inset:0;display:flex;align-items:center;overflow:hidden;pointer-events:none}
 #band-room .pair-artwork canvas {width:100%;height:100%}
-#band-room .pair-artwork img,#band-room .pair-missing-frame {height:100%;flex:1 1 0;min-width:0;width:0;object-fit:cover}
+#band-room .pair-filmstrip {position:absolute;inset:0 0 5px;display:flex}
+#band-room .pair-bar.video .pair-range::before {content:"";position:absolute;inset:auto 0 0;height:5px;background:var(--line)}
+#band-room .pair-bar.video .pair-retained {inset-block:auto 0;height:5px;background:var(--accent);border:0;box-shadow:none}
+#band-room .pair-artwork img {height:100%;flex:1 1 0;min-width:0;width:0;object-fit:cover}
 #band-room .pair-artwork img + img {border-left:1px solid #0005}
 #band-room .pair-artwork-status {margin:0 33px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 #band-room .pair-retained {position:absolute;z-index:1;inset-block:0;left:var(--trim-in);right:calc(100% - var(--trim-out));border-inline:1px solid var(--accent);box-shadow:0 0 0 100vmax color-mix(in srgb,var(--frame) 70%,transparent);pointer-events:none}
@@ -226,16 +248,23 @@
 #band-room .library-top {padding:9px 0}
 #band-room .library-top input,#band-room dialog input[type="file"] {max-width:100%}
 #band-room input[type=search] {border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:7px 9px;width:205px;max-width:100%}
+#band-room .library-group {display:grid;gap:8px}
+#band-room .library-group + .library-group {border-top:1px solid var(--line);padding-top:12px}
 #band-room .grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 #band-room .library-item {text-align:left;padding:0;overflow:hidden}
 #band-room .library-item span {display:block}
 #band-room .library-image {height:clamp(102px,17vw,174px);display:grid!important;place-items:center;background-color:var(--audio)}
 #band-room .library-meta {padding:10px;overflow-wrap:anywhere}
+#band-room .library-item .library-name {display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+#band-room .recording-origin {color:var(--signal);font-size:11px;border:1px solid var(--line);border-radius:5px;padding:0 5px}
 #band-room progress {accent-color:var(--accent);width:110px;max-width:100%}
 #band-room dialog {width:min(calc(100% - 26px),425px);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
 #band-room dialog::backdrop {background:color-mix(in srgb,var(--frame) 68%,transparent)}
 #band-room .dialog-body {display:grid;gap:12px;margin-top:10px}
 #band-room .dialog-body label {display:grid;gap:4px}
+#band-room [data-dialog="clip-export"] select {width:100%;min-width:0;text-overflow:ellipsis}
+#band-room .clip-export-status {overflow-wrap:anywhere}
+#band-room .clip-export-status:empty {display:none}
 #band-room .name-field {min-height:36px;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--raised)}
 #band-room .dialog-body fieldset {margin:0;padding:10px;border:1px solid var(--line);border-radius:8px}
 #band-room .dialog-body fieldset label {display:flex;gap:6px;align-items:center}
@@ -248,14 +277,13 @@
 }
 @media(max-width:395px){
   #band-room header,#band-room .body {padding:9px;gap:8px}
-  #band-room .team {display:none}
   #band-room .grid {grid-template-columns:minmax(0,1fr)}
   #band-room .transport {padding-inline:8px}
 }
 @media(pointer:coarse){#band-room button,#band-room select{min-height:44px}}
 </style>
 <header>
-  <div class="brand"><span class="logomark"><i data-lucide="audio-lines" aria-hidden="true"></i></span>Yadlo's Wokshop</div>
+  <div class="brand"><span class="logomark"><i data-lucide="audio-lines" aria-hidden="true"></i></span>Yadlo's Workshop</div>
   <nav aria-label="Workspace">
     <button class="quiet icontext" data-view="dig">Dig</button>
     <button class="quiet icontext" data-view="library" aria-current="page"><i data-lucide="folder-open" aria-hidden="true"></i> File Library</button>
@@ -263,18 +291,15 @@
     <button class="quiet icontext" data-view="clips"><i data-lucide="scissors" aria-hidden="true"></i> Clip Library</button>
     <button class="quiet icontext" data-view="effects"><i data-lucide="sparkles" aria-hidden="true"></i> Add Effects</button>
   </nav>
-  <div class="team" aria-label="Sample bandmates Maya, Jules, and Sam"><span class="avatar" aria-hidden="true">M</span><span class="avatar" aria-hidden="true">J</span><span class="avatar" aria-hidden="true">S</span></div>
-  <span class="small">Demo workspace</span>
 </header>
 <section class="body" data-page="studio" aria-label="Studio" hidden>
-  <div class="spread title"><div><p class="small">Studio / Rough cut</p><h1>Friday Night Session</h1></div><div class="cluster title-actions">
-    <button class="icontext" data-cut-clip>Cut Clip to Library</button>
-    <button class="primary icontext" data-export-clip>Export Clip</button>
+  <div class="spread title"><h1>Create Clips of Files</h1><div class="cluster title-actions">
+    <button class="primary icontext" data-cut-clip><i data-lucide="scissors" aria-hidden="true"></i> Cut Clip to Library</button>
   </div></div>
   <p class="preview-status small" data-clip-action-status role="status"></p>
   <div class="editor">
     <section class="surface" aria-label="Source recordings">
-      <div class="spread section-head"><h2>Session recordings</h2><button class="quiet icontext" data-view="library">Browse library <i data-lucide="arrow-right" aria-hidden="true"></i></button></div>
+      <div class="spread section-head"><h2>File Library</h2><button class="quiet icontext" data-view="library">Browse library <i data-lucide="arrow-right" aria-hidden="true"></i></button></div>
       <div class="source-list" data-sources>
         <section class="source-group"><h3>Audio files</h3><div data-source-group="audio"></div></section>
         <section class="source-group"><h3>Video files</h3><div data-source-group="video"></div></section>
@@ -300,11 +325,11 @@
   </div>
   <section class="surface" aria-label="Source timeline">
     <div class="spread section-head">
-      <div class="cluster"><h2>source timeline - click and drag to set the start and end points</h2><span class="small mono" data-source-total></span></div>
+      <div class="cluster"><h2>click &amp; drag start/end points</h2><span class="small mono" data-source-total></span></div>
       <span class="small mono" data-window-duration></span>
     </div>
     <div class="source-tools">
-      <div class="spread small"><span data-point-help aria-live="polite">Click to set In</span><span>Drag In or Out · Scroll to zoom</span></div>
+      <div class="spread small"><span data-point-help aria-live="polite">Click to set In</span><span data-trim-help>Drag In or Out · Scroll to zoom</span></div>
       <div class="source-stack">
         <div class="source-strip" data-source-strip role="group" aria-label="Source waveform or filmstrip">
           <div class="source-media" data-source-media aria-hidden="true"></div>
@@ -337,9 +362,12 @@
         <label class="small">In <input class="time-field" data-in aria-label="Trim start"></label>
         <label class="small">Out <input class="time-field" data-out aria-label="Trim end"></label>
       </div>
-      <div class="spread">
+      <div class="spread source-clip-summary">
         <span class="small mono" data-trim-duration aria-live="polite"></span>
-        <button class="primary icontext" data-grab><i data-lucide="scissors" aria-hidden="true"></i> Cut Clip to Library</button>
+        <div class="source-clip-actions">
+          <label class="cluster entire-file-option"><input type="checkbox" data-entire-file> entire file</label>
+          <button class="primary icontext" data-grab><i data-lucide="scissors" aria-hidden="true"></i> Cut Clip to Library</button>
+        </div>
       </div>
       <p class="preview-status small" data-trim-status role="status"></p>
       <div class="spread grab-feedback" data-grab-feedback hidden><p class="small" data-grab-status role="status"></p><button class="quiet icontext" data-view="clips">Open Clip Library <i data-lucide="arrow-right" aria-hidden="true"></i></button></div>
@@ -349,12 +377,23 @@
 </section>
 <section class="body" data-page="library" aria-label="File Library">
   <div class="spread title"><h1>File Library</h1><button class="primary icontext" data-import-recordings><i data-lucide="upload" aria-hidden="true"></i> Import Audio or Video File</button></div>
-  <div class="surface section-head spread"><h2>Original recordings</h2><span class="small mono" data-library-size aria-live="polite">0 B imported</span></div>
-  <div class="spread library-top"><div class="cluster"><input type="search" data-search aria-label="Search recordings" placeholder="Search recordings"><select data-filter aria-label="Filter by media type"><option value="all">All media</option><option value="video">Video</option><option value="audio">Audio</option></select></div><span class="small" data-count></span></div>
+  <div class="surface section-head spread"><h2>Audio and Video Files</h2><span class="small mono" data-library-size aria-live="polite">0 B imported</span></div>
+  <div class="spread library-top"><input type="search" data-search aria-label="Search recordings" placeholder="Search recordings"><span class="small" data-count aria-live="polite"></span></div>
   <p class="preview-status small" data-library-status aria-live="polite"></p>
-  <div class="grid" data-library></div>
+  <section class="library-group" aria-labelledby="file-library-audio">
+    <h2 id="file-library-audio">Audio Files</h2>
+    <div class="grid" data-library-files="audio"></div>
+  </section>
+  <section class="library-group" aria-labelledby="file-library-video">
+    <h2 id="file-library-video">Video Files</h2>
+    <div class="grid" data-library-files="video"></div>
+  </section>
 </section>
 <section class="body" data-page="dig" aria-label="Dig" hidden>
+  <div class="surface section-head spread" data-dig-import-feedback hidden>
+    <p class="small" data-dig-import-status role="status"></p>
+    <button class="quiet icontext" type="button" data-dig-open-studio>Open in Studio <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+  </div>
   <div class="surface dig-status" data-dig-status>
     <p class="small" data-dig-message role="status">Opening Crate Digger…</p>
     <button type="button" data-dig-retry hidden>Retry</button>
@@ -362,7 +401,7 @@
   <iframe class="dig-frame" title="Crate Digger" data-dig-frame sandbox="allow-scripts allow-same-origin allow-forms allow-downloads" referrerpolicy="no-referrer" hidden></iframe>
 </section>
 <section class="body" data-page="clips" aria-label="Clip Library" hidden>
-  <div class="spread title"><div><p class="small">Band workspace</p><h1>Clip Library</h1></div><span class="small" data-library-clip-count></span></div>
+  <div class="spread title"><h1>Drag Clips to Merge</h1><div class="cluster title-actions"><span class="small" data-library-clip-count></span><button type="button" class="primary icontext clip-export" data-export-clip disabled>Export Clip</button></div></div>
   <div class="clip-layout">
     <section class="surface clip-bin" aria-label="Saved clips">
       <div class="section-head"><h2>Saved clips</h2><p class="small">Click or drag clips into Merge. Drag clips left or right to reorder them, or drag their In and Out handles to trim.</p></div>
@@ -372,7 +411,7 @@
       </div>
     </section>
     <section class="surface merge-panel" data-merge-panel aria-label="Merge">
-      <div class="section-head"><h2>Merge</h2></div>
+      <div class="spread section-head"><h2>Merge</h2><button type="button" class="quiet" data-pair-edit-open hidden>Edit clips</button></div>
       <div class="pair-media" data-pair-media><div class="pair-frame" data-pair-frame>
         <span class="small" data-pair-empty>Drop audio and video clips onto the tracks below.</span>
         <video data-pair-video-media data-sample="VIDEO_CLIP_ASSET" crossorigin="anonymous" muted playsinline preload="metadata" hidden aria-label="Selected video clip"></video>
@@ -383,6 +422,7 @@
         <span class="small mono" data-pair-time>00:00 / 00:00</span>
       </div>
       <div class="pair-tracks" aria-label="Merge tracks">
+        <div class="pair-ruler-row" data-pair-ruler-row hidden aria-hidden="true"><span></span><div class="pair-ruler mono small" data-pair-ruler></div></div>
         <div class="pair-lane"><span class="small">Audio</span><div class="pair-slot" data-pair-slot="audio"><span class="small">Drop audio clip</span></div></div>
         <div class="pair-lane"><span class="small">Video</span><div class="pair-slot" data-pair-slot="video"><span class="small">Drop video clip</span></div></div>
       </div>
@@ -478,6 +518,25 @@
     </div>
   </div>
 </section>
+<dialog data-dialog="pair-editor" aria-labelledby="pair-editor-title">
+  <div class="spread">
+    <h2 id="pair-editor-title">Edit Merge clip</h2>
+    <button class="quiet" type="button" data-close>Done</button>
+  </div>
+  <div class="dialog-body">
+    <label>Clip <select data-pair-edit-choice></select></label>
+    <div class="pair-editor-content" data-pair-edit-content></div>
+  </div>
+</dialog>
+<dialog data-dialog="clip-export" aria-labelledby="band-clip-export-title">
+  <h2 id="band-clip-export-title">Export Clip</h2>
+  <form class="dialog-body" data-clip-export-form>
+    <label>Clip <select data-clip-export-choice autofocus required></select></label>
+    <label>File format <select data-clip-export-format required></select></label>
+    <p class="small clip-export-status" data-clip-export-status role="status"></p>
+    <div class="cluster"><button type="button" data-close data-clip-export-close>Close</button><button class="primary clip-export" type="submit" data-clip-export-save>Save As…</button></div>
+  </form>
+</dialog>
 <dialog data-dialog="clip-name" aria-labelledby="band-clip-name-title">
   <h2 id="band-clip-name-title">Cut Clip to Library</h2>
   <form class="dialog-body" data-clip-name-form>
@@ -505,7 +564,7 @@
   const nativeMedia = new Map();
   const pairArtwork = new Map();
   let currentPage = 'library';
-  let digOpening = false, digOrigin, digLoadTimer;
+  let digOpening = false, digOrigin, digLoadTimer, latestDigRecording;
   const recordings = [
     {id:1,name:'Rehearsal · Wide camera',owner:'Maya',type:'video',length:18000,size:'384 GB',format:'MOV',shot:'1'},
     {id:3,name:'Rehearsal · Board Mix',owner:'Sam',type:'audio',length:18000,size:'10.4 GB',format:'WAV'}
@@ -527,12 +586,13 @@
   const preferences = {fit:'cover'};
   let sourceId = 3, inPoint = 8004, outPoint = 8034;
   let sourceCursor = inPoint, windowStart = 7974, pendingIn = null, windowSeconds = 60;
-  let trimDrag = null, panDrag = null;
+  let trimDrag = null, panDrag = null, wholeFileRestore;
   let timer, nextSource = 4, uploadTimer;
   const studioVideo = $('studio-video');
   const studioAudio = $('studio-audio');
   let studioPlayer;
 
+  const fileLibraryRecordings = () => recordings.filter(recording => !recording.libraryClip);
   const sourceById = id => recordings.find(recording => recording.id === id);
   const source = () => sourceById(sourceId);
   const duration = clip => clip.end - clip.start;
@@ -654,12 +714,19 @@
     const reply = {type:'workshop:dig-clip-result',id:data.id};
     try {
       const recording = await nativeVisuals.importDigClip(data.id,data.title);
-      addLibraryFile(recording);
-      if (currentPage === 'clips') renderClipLibrary();
+      clearLibrarySearch();
+      const [imported] = addImportedRecordings([{...recording,origin:'Dig'}]);
+      latestDigRecording = imported.id;
+      const note = data.approximate === true ? ' This source required approximate trimming.' : '';
+      $('dig-import-status').textContent = 'Added “' + imported.name + '” to File Library.' + note;
+      $('dig-import-feedback').hidden = false;
     } catch (error) {
       reply.error = error?.message || String(error);
     }
     source.postMessage(reply,origin);
+  });
+  $('dig-open-studio').addEventListener('click',() => {
+    if (latestDigRecording !== undefined) openSourceInStudio(latestDigRecording);
   });
   function thumb(recording, isLibrary) {
     const node = make('span',isLibrary ? 'library-image' : 'thumb');
@@ -672,40 +739,54 @@
     }
     return node;
   }
+  function clearLibrarySearch() {
+    $('search').value = '';
+  }
   function renderLibrary() {
     const search = $('search').value.trim().toLowerCase();
-    const filter = $('filter').value;
-    const visible = recordings.filter(recording => !recording.libraryClip).filter(recording =>
-      (filter === 'all' || recording.type === filter) &&
-      [recording.name,recording.owner,recording.format].some(part => part.toLowerCase().includes(search))
+    const files = fileLibraryRecordings();
+    const visible = files.filter(recording =>
+      [recording.name,recording.owner,recording.format,recording.origin].some(part => part?.toLowerCase().includes(search))
     );
-    const totalBytes = recordings.reduce((total, recording) => total + (recording.importedBytes ?? 0),0);
+    const totalBytes = files.reduce((total, recording) => total + (recording.importedBytes ?? 0),0);
     $('library-size').textContent = asSize(totalBytes) + ' imported';
     $('count').textContent = visible.length + (visible.length === 1 ? ' recording' : ' recordings');
-    $('library').replaceChildren();
-    if (!visible.length) $('library').append(make('p','small','No matching recordings.'));
-    for (const recording of visible) {
-      const item = make('button','library-item');
-      const metadata = make('span','library-meta');
-      const detail = recording.owner + ' · ' + (recording.length ? timestamp(recording.length) + ' · ' : '') + recording.format + ' · ' + recording.size;
-      metadata.append(make('strong','',recording.name),make('span','small',detail));
-      item.append(thumb(recording,true),metadata);
-      item.addEventListener('click', () => {
-        selectSource(recording.id);
-        showPage('studio');
-        one('[data-source="' + recording.id + '"]')?.focus();
-      });
-      $('library').append(item);
+    for (const type of ['audio','video']) {
+      const group = one('[data-library-files="' + type + '"]');
+      const items = visible.filter(recording => recording.type === type);
+      group.replaceChildren();
+      if (!items.length) {
+        group.append(make('p','small',search ? 'No matching ' + type + ' files.' : 'No ' + type + ' files yet.'));
+      }
+      for (const recording of items) {
+        const item = make('button','library-item');
+        const metadata = make('span','library-meta');
+        const detail = recording.owner + ' · ' + (recording.length ? timestamp(recording.length) + ' · ' : '') + recording.format + ' · ' + recording.size;
+        const title = make('span','library-name');
+        title.append(make('strong','',recording.name));
+        if (recording.origin) title.append(make('span','recording-origin',recording.origin));
+        metadata.append(title,make('span','small',detail));
+        item.append(thumb(recording,true),metadata);
+        item.addEventListener('click',() => openSourceInStudio(recording.id));
+        group.append(item);
+      }
     }
     refreshIcons();
+  }
+  function openSourceInStudio(id) {
+    selectSource(id);
+    showPage('studio');
+    one('[data-source="' + id + '"]')?.focus();
   }
   function selectSource(id) {
     const sameSource = id === sourceId;
     sourceId = id;
     if (!sameSource) {
+      if (wholeFileRestore) windowSeconds = wholeFileRestore.windowSeconds;
+      wholeFileRestore = undefined;
       pendingIn = null;
       inPoint = id === 3 ? 8004 : id === 1 ? 3900 : 0;
-      outPoint = Math.min(sourceLength(),inPoint + 30);
+      outPoint = source().origin === 'Dig' ? sourceLength() : Math.min(sourceLength(),inPoint + 30);
       centerWindow(inPoint + 15);
     }
     $('trim-status').textContent = '';
@@ -714,13 +795,14 @@
     seekSource(inPoint);
   }
   function renderSources() {
+    const files = fileLibraryRecordings();
     for (const type of ['audio','video']) {
       const group = one('[data-source-group="' + type + '"]');
-      const rows = recordings.filter(recording => recording.type === type).map(recording => {
+      const rows = files.filter(recording => recording.type === type).map(recording => {
         const row = make('button','source');
         const label = make('span');
         row.dataset.source = recording.id;
-        label.append(make('strong','',recording.name),make('small','small',recording.owner + ' · ' + recording.format));
+        label.append(make('strong','',recording.name),make('small','small',(recording.origin || recording.owner) + ' · ' + recording.format));
         row.append(thumb(recording,false),label,make('span','small mono',recording.length ? timestamp(recording.length) : 'Demo'));
         row.addEventListener('click', () => {
           selectSource(recording.id);
@@ -736,7 +818,7 @@
   function updateSourceSelection() {
     for (const row of all('[data-source]')) row.setAttribute('aria-pressed',String(Number(row.dataset.source) === sourceId));
     $('source-name').textContent = source().name;
-    $('source-info').textContent = [source().owner,source().format,source().size].join(' · ');
+    $('source-info').textContent = [source().origin || source().owner,source().format,source().size].join(' · ');
     renderSourceWindow();
   }
   function centerWindow(position) {
@@ -780,10 +862,17 @@
   }
   function updateTrim() {
     const awaitingOut = pendingIn !== null;
+    const wholeFile = Boolean(wholeFileRestore);
+    $('entire-file').checked = wholeFile;
+    $('entire-file').disabled = !source().length;
+    $('source-strip').classList.toggle('whole-file',wholeFile);
+    $('trim-help').textContent = wholeFile ? 'Scroll to zoom' : 'Drag In or Out · Scroll to zoom';
+    $('in').disabled = wholeFile;
+    $('out').disabled = wholeFile;
     updateClipActions();
     $('in').value = sourceTime(pendingIn ?? inPoint);
     $('out').value = awaitingOut ? '' : sourceTime(outPoint);
-    const pointHelp = awaitingOut ? 'Click to set Out' : 'Click to set In';
+    const pointHelp = wholeFile ? 'Entire file selected' : awaitingOut ? 'Click to set Out' : 'Click to set In';
     if ($('point-help').textContent !== pointHelp) $('point-help').textContent = pointHelp;
     const selection = awaitingOut ? 'In at ' + sourceTime(pendingIn) : timestamp(outPoint - inPoint) + ' selected';
     if ($('trim-duration').textContent !== selection) $('trim-duration').textContent = selection;
@@ -802,6 +891,7 @@
       const position = isIn ? inPoint : outPoint;
       const fraction = (position - windowStart) / length;
       handle.hidden = awaitingOut || fraction < 0 || fraction > 1;
+      handle.disabled = wholeFile;
       if (handle.hidden) continue;
       handle.style.left = 'clamp(0px, calc(' + fraction * 100 + '% - var(--handle-width) / 2), calc(100% - var(--handle-width)))';
       handle.setAttribute('aria-label',(isIn ? 'Adjust In point at ' : 'Adjust Out point at ') + sourceTime(position) + '. Use arrow keys to move.');
@@ -957,8 +1047,27 @@
     const bounds = $('source-strip').getBoundingClientRect();
     return clamp((event.clientX - bounds.left) / Math.max(1,bounds.width),0,1);
   }
+  $('entire-file').addEventListener('change',event => {
+    if (!source().length || event.target.checked === Boolean(wholeFileRestore)) return;
+    trimDrag = null;
+    panDrag = null;
+    pendingIn = null;
+    if (event.target.checked) {
+      wholeFileRestore = {inPoint,outPoint,windowStart,windowSeconds};
+      inPoint = 0;
+      outPoint = sourceLength();
+      windowStart = 0;
+      windowSeconds = outPoint;
+    } else {
+      ({inPoint,outPoint,windowStart,windowSeconds} = wholeFileRestore);
+      wholeFileRestore = undefined;
+    }
+    $('trim-status').textContent = '';
+    seekSource(selectionPosition());
+    renderSourceWindow();
+  });
   $('source-strip').addEventListener('click', event => {
-    if (event.button !== 0) return;
+    if (wholeFileRestore || event.button !== 0) return;
     const position = windowStart + pointerFraction(event) * windowLength();
     choosePoint(Math.min(sourceLength(),sourceLength() < 1 ? Math.round(position * 1000) / 1000 : Math.round(position)));
   });
@@ -999,7 +1108,7 @@
       moveEndpoint(endpoint,clamp(trimDrag.time + delta,windowStart,windowStart + windowLength()));
     };
     handle.addEventListener('pointerdown',event => {
-      if (event.button !== 0 || trimDrag) return;
+      if (event.button !== 0 || trimDrag || wholeFileRestore) return;
       if (timer) stop();
       const width = Math.max(1,$('source-strip').getBoundingClientRect().width);
       trimDrag = {pointerId:event.pointerId,x:event.clientX,time:endpointTime(),secondsPerPixel:windowLength() / width};
@@ -1019,7 +1128,7 @@
     handle.addEventListener('click',event => event.stopPropagation());
     handle.addEventListener('keydown',event => {
       const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
-      if (!direction || trimDrag) return;
+      if (!direction || trimDrag || wholeFileRestore) return;
       event.preventDefault();
       const next = clamp(endpointTime() + direction * (event.shiftKey ? 10 : 1),windowStart,windowStart + windowLength());
       moveEndpoint(endpoint,next);
@@ -1047,6 +1156,7 @@
   $('jump').addEventListener('keydown',event => { if (event.key === 'Enter') jumpToTime(); });
   for (const endpoint of ['in','out']) {
     $(endpoint).addEventListener('change', event => {
+      if (wholeFileRestore) return;
       const value = parseTime(event.target.value);
       const chosenIn = pendingIn ?? inPoint;
       const valid = Number.isFinite(value) && (endpoint === 'in' ? value < outPoint : value > chosenIn && value <= sourceLength());
@@ -1071,9 +1181,8 @@
     const disabled = clipAction || pendingIn !== null || outPoint <= inPoint;
     $('cut-clip').disabled = disabled;
     $('grab').disabled = disabled;
-    $('export-clip').disabled = disabled;
   }
-  function addLibraryFile(recording) {
+  function addSavedClip(recording) {
     const id = nextSource++;
     nativeMedia.set(id,recording.url);
     const name = recording.name.slice(0,-recording.extension.length - 1);
@@ -1122,7 +1231,7 @@
     $('clip-name-status').textContent = 'Saving clip…';
     try {
       const saved = await nativeVisuals.cutClip(clip,name,kind);
-      addLibraryFile(saved);
+      addSavedClip(saved);
       if (currentPage === 'clips') renderClipLibrary();
       const message = 'Saved ' + saved.name + ' to the Clip Library.';
       $('grab-feedback').hidden = false;
@@ -1137,27 +1246,6 @@
       $('confirm-clip-name').disabled = false;
       $('clip-name').disabled = false;
       cancel.disabled = false;
-    }
-  });
-  $('export-clip').addEventListener('click',async () => {
-    const status = $('clip-action-status');
-    if (!nativeVisuals) {
-      status.textContent = 'Open the macOS app to export clips.';
-      return;
-    }
-    if ($('export-clip').disabled) return;
-    const {clip,name,kind} = selectedMedia();
-    clipAction = true;
-    updateClipActions();
-    status.textContent = 'Choose a name and folder for the clip…';
-    try {
-      const path = await nativeVisuals.exportClip(clip,name,kind);
-      status.textContent = path ? 'Saved ' + path : 'Export canceled.';
-    } catch (error) {
-      status.textContent = error?.message || String(error);
-    } finally {
-      clipAction = false;
-      updateClipActions();
     }
   });
   $('scrub').addEventListener('input', event => {
@@ -1249,7 +1337,6 @@
   });
   $('ratio-select').addEventListener('change',renderPreview);
   $('search').addEventListener('input',renderLibrary);
-  $('filter').addEventListener('change',renderLibrary);
 
   function clipTime(seconds, showHours = seconds >= 3600) {
     const millis = Math.round(seconds * 1000);
@@ -1260,8 +1347,77 @@
     const showHours = sourceById(clip.source).length >= 3600;
     return clipTime(range.start,showHours) + '–' + clipTime(range.end,showHours);
   }
+  const clipExportDialog = one('[data-dialog="clip-export"]');
+  const clipExportFormats = {audio:[['m4a','M4A'],['wav','WAV']],video:[['mp4','MP4'],['mov','QuickTime (MOV)']]};
+  let exportingClip = false;
+  function exportClipChoice() {
+    return savedClips.find(clip => clip.id === Number($('clip-export-choice').value));
+  }
+  function updateClipExportFormats() {
+    const clip = exportClipChoice();
+    const formats = clip ? clipExportFormats[sourceById(clip.source).type] : [];
+    const select = $('clip-export-format');
+    select.replaceChildren(...formats.map(([value,label]) => {
+      const option = make('option','',label);
+      option.value = value;
+      return option;
+    }));
+    select.value = formats[0]?.[0] ?? '';
+    $('clip-export-save').disabled = !formats.length || !nativeVisuals;
+  }
+  $('export-clip').addEventListener('click',() => {
+    if (!savedClips.length || clipExportDialog.open) return;
+    pausePair();
+    const groups = ['audio','video'].map(type => {
+      const group = make('optgroup');
+      group.label = type === 'audio' ? 'Audio clips' : 'Video clips';
+      for (const clip of savedClips) {
+        const recording = sourceById(clip.source);
+        if (recording.type !== type) continue;
+        const option = make('option','',recording.name + ' · ' + clipRange(clip));
+        option.value = String(clip.id);
+        group.append(option);
+      }
+      return group;
+    }).filter(group => group.children.length);
+    const choice = $('clip-export-choice');
+    choice.replaceChildren(...groups);
+    choice.value = groups[0].children[0].value;
+    updateClipExportFormats();
+    $('clip-export-status').textContent = nativeVisuals ? '' : 'Open Workshop on macOS to export clips.';
+    clipExportDialog.showModal();
+  });
+  $('clip-export-choice').addEventListener('change',() => {
+    updateClipExportFormats();
+    $('clip-export-status').textContent = nativeVisuals ? '' : 'Open Workshop on macOS to export clips.';
+  });
+  clipExportDialog.addEventListener('cancel',event => { if (exportingClip) event.preventDefault(); });
+  $('clip-export-form').addEventListener('submit',async event => {
+    event.preventDefault();
+    const clip = exportClipChoice();
+    if (!clip || !nativeVisuals || exportingClip) return;
+    const recording = sourceById(clip.source);
+    const kind = recording.type;
+    const format = $('clip-export-format').value;
+    const name = recording.name.replace(/\.[a-z0-9]{2,5}$/i,'');
+    const status = $('clip-export-status');
+    const fields = ['clip-export-choice','clip-export-format','clip-export-save','clip-export-close'];
+    exportingClip = true;
+    for (const field of fields) $(field).disabled = true;
+    status.textContent = 'Choose a filename and folder…';
+    try {
+      const path = await nativeVisuals.exportClip(exportSelection(clip,kind),name,kind,format);
+      status.textContent = path ? 'Saved ' + path : 'Export canceled.';
+    } catch (error) {
+      status.textContent = error?.message || String(error);
+    } finally {
+      exportingClip = false;
+      for (const field of fields) $(field).disabled = false;
+    }
+  });
   function renderClipLibrary() {
     $('library-clip-count').textContent = savedClips.length + ' saved clips';
+    $('export-clip').disabled = !savedClips.length;
     for (const track of ['video','audio']) {
       const group = one('[data-library-track="' + track + '"]');
       group.replaceChildren();
@@ -1423,17 +1579,17 @@
     syncPairMedia(true);
     renderPairPosition();
   }
-  async function samplePairArtwork(clip,track) {
+  async function samplePairArtwork(range,track) {
     if (track === 'audio') {
       const data = $('pair-audio').dataset.board;
       const wav = Uint8Array.from(atob(data.split(',')[1]),byte => byte.charCodeAt(0));
       const context = new OfflineAudioContext(1,1,16000);
       const decoded = await context.decodeAudioData(wav.buffer);
       const samples = decoded.getChannelData(0);
-      const perBin = duration(clip.bounds) * decoded.sampleRate / 120;
+      const perBin = duration(range) * decoded.sampleRate / 120;
       const count = Math.min(samples.length,Math.ceil(perBin));
       return {peaks:Array.from({length:120},(_,index) => {
-        const first = Math.floor(clip.bounds.start * decoded.sampleRate + index * perBin) % samples.length;
+        const first = Math.floor(range.start * decoded.sampleRate + index * perBin) % samples.length;
         let peak = 0;
         for (let i = 0; i < count; i++) peak = Math.max(peak,Math.abs(samples[(first + i) % samples.length]));
         return peak;
@@ -1452,7 +1608,7 @@
       const context = canvas.getContext('2d');
       const frames = [];
       for (let i = 0; i < 12; i++) {
-        const position = clip.bounds.start + (i + .5) * duration(clip.bounds) / 12;
+        const position = range.start + (i + .5) * duration(range) / 12;
         video.currentTime = position % video.duration;
         await waitForFrame(video,signal);
         context.drawImage(video,0,0,canvas.width,canvas.height);
@@ -1464,23 +1620,26 @@
       video.load();
     }
   }
-  function renderPairArtwork(container,clip,track) {
+  function renderPairArtwork(container,clip,track,onFilmstripReady) {
     if (!nativeVisuals && !globalThis.OfflineAudioContext) return;
     const label = track === 'audio' ? 'waveform' : 'thumbnails';
     const status = make('span','small pair-artwork-status','Loading ' + label + '…');
-    container.append(status);
-    let artwork = pairArtwork.get(clip.id);
-    pairArtwork.delete(clip.id);
+    container.replaceChildren(status);
+    const range = track === 'video' ? {start:clip.start,end:clip.end} : clip.bounds;
+    const key = [track,clip.source,range.start,range.end].join(':');
+    let artwork = pairArtwork.get(key);
+    pairArtwork.delete(key);
     if (!artwork) {
       artwork = (nativeVisuals
-        ? nativeVisuals.clipArtwork(exportSelection({...clip.bounds,source:clip.source},track),track)
-        : samplePairArtwork(clip,track)).catch(() => null);
+        ? nativeVisuals.clipArtwork(exportSelection({...range,source:clip.source},track),track)
+        : samplePairArtwork(range,track)).catch(() => null);
     }
-    pairArtwork.set(clip.id,artwork);
+    pairArtwork.set(key,artwork);
     if (pairArtwork.size > 24) pairArtwork.delete(pairArtwork.keys().next().value);
     artwork.then(result => {
+      if (!result && pairArtwork.get(key) === artwork) pairArtwork.delete(key);
+      if (!container.isConnected || container.children[0] !== status) return;
       if (!result) {
-        if (pairArtwork.get(clip.id) === artwork) pairArtwork.delete(clip.id);
         status.textContent = label[0].toUpperCase() + label.slice(1) + ' unavailable';
         return;
       }
@@ -1498,19 +1657,24 @@
         });
         container.replaceChildren(canvas);
       } else if (result.frames) {
-        const count = Math.min(result.frames.length,Math.max(1,Math.floor(container.clientWidth / 42)));
-        const frames = Array.from({length:count},(_,i) => result.frames[Math.floor((i + .5) * result.frames.length / count)]);
-        container.replaceChildren(...frames.map(frame => {
-          if (!frame) return make('span','pair-missing-frame');
+        const count = Math.min(6,result.frames.length,Math.max(1,Math.round(container.clientWidth / 84)));
+        const filmstrip = make('div','pair-filmstrip');
+        for (let i = 0; i < count; i++) {
+          const index = Math.floor((i + .5) * result.frames.length / count);
+          const frame = result.frames[index];
+          if (!frame) continue;
           const image = make('img');
           image.alt = '';
           image.src = 'data:image/jpeg;base64,' + frame;
-          return image;
-        }));
+          image.dataset.frameTime = range.start + (index + .5) * duration(range) / result.frames.length;
+          filmstrip.append(image);
+        }
+        container.replaceChildren(filmstrip);
+        onFilmstripReady();
       }
     });
   }
-  function renderPairTrack(track,scale) {
+  function renderPairTrack(track) {
     const slot = one('[data-pair-slot="' + track + '"]');
     const clips = picked[track];
     slot.classList.toggle('is-filled',clips.length > 0);
@@ -1519,7 +1683,7 @@
       slot.replaceChildren(make('span','small','Drop ' + track + ' clips'));
       return;
     }
-    slot.replaceChildren(...clips.map((clip,index) => renderPairBar(track,clip,index,clips.length > 1 ? duration(clip.bounds) : scale)));
+    slot.replaceChildren(...clips.map((clip,index) => renderPairBar(track,clip,index)));
   }
   function reorderPairClip(track,from,to) {
     const clips = picked[track];
@@ -1528,9 +1692,13 @@
     clips.splice(to,0,clip);
     renderMergeTracks();
   }
-  function bindPairReorder(bar,grip,track,index,name) {
+  function bindPairReorder(bar,grip,compact,track,index,name) {
     const slot = one('[data-pair-slot="' + track + '"]');
-    let drag;
+    let drag, suppressCompactClick = false;
+    compact.addEventListener('click',event => {
+      if (!suppressCompactClick || event.detail === 0) openPairEditor(picked[track][index]);
+      suppressCompactClick = false;
+    });
     function showDropPosition() {
       const otherBars = [...slot.children].filter(item => item !== bar);
       const next = otherBars.findIndex(item => {
@@ -1545,31 +1713,23 @@
         drag.marker?.setAttribute('data-insert-side',next < 0 ? 'after' : 'before');
       }
     }
-    function scrollAlongTrack() {
-      if (!drag) return;
-      const {left,right} = slot.getBoundingClientRect();
-      const amount = drag.x < left + 28 ? -10 : drag.x > right - 28 ? 10 : 0;
-      const before = slot.scrollLeft;
-      if (amount) slot.scrollLeft += amount;
-      if (slot.scrollLeft !== before) showDropPosition();
-      drag.frame = requestAnimationFrame(scrollAlongTrack);
-    }
     bar.addEventListener('pointerdown',event => {
       const button = event.target.closest?.('button');
-      if (event.button !== 0 || drag || (button && button !== grip)) return;
+      if (event.button !== 0 || drag || (button && button !== grip && button !== compact)) return;
+      suppressCompactClick = false;
       drag = {id:event.pointerId,startX:event.clientX,x:event.clientX,to:index};
-      bar.setPointerCapture(event.pointerId);
+      (button === compact ? compact : bar).setPointerCapture(event.pointerId);
     });
     bar.addEventListener('pointermove',event => {
       if (!drag || drag.id !== event.pointerId) return;
       if (!drag.label) {
         if (Math.abs(event.clientX - drag.startX) < 6) return;
         pausePair();
+        suppressCompactClick = true;
         drag.label = make('div','clip-drag-label',name);
         drag.label.setAttribute('aria-hidden','true');
         room.append(drag.label);
         bar.setAttribute('data-pair-reordering','');
-        drag.frame = requestAnimationFrame(scrollAlongTrack);
       }
       drag.x = event.clientX;
       drag.label.style.left = (event.clientX + 10) + 'px';
@@ -1585,7 +1745,6 @@
         showDropPosition();
       }
       const to = drag.to;
-      if (drag.frame !== undefined) cancelAnimationFrame(drag.frame);
       drag.label?.remove();
       drag.marker?.removeAttribute('data-insert-side');
       bar.removeAttribute('data-pair-reordering');
@@ -1603,9 +1762,9 @@
       one('[data-pair-reorder="' + track + '-' + target + '"]')?.focus();
     });
   }
-  function renderPairBar(track,clip,index,scale) {
+  function renderPairBar(track,clip,index,editing = false) {
     const recording = sourceById(clip.source);
-    const bar = make('div','pair-bar' + (track === 'audio' ? ' audio' : ''));
+    const bar = make('div','pair-bar ' + track + (editing ? ' pair-editor-bar' : ''));
     const caption = make('header','spread');
     const summary = make('span','small mono');
     const strip = make('div','pair-range');
@@ -1618,7 +1777,6 @@
     const bounds = clip.bounds;
     const length = duration(bounds);
     const minimum = Math.min(.1,length);
-    strip.style.setProperty('--clip-width',100 * length / scale + '%');
     const title = make('strong','',recording.name);
     title.title = recording.name;
     const remove = make('button','quiet pair-remove','×');
@@ -1627,26 +1785,54 @@
     remove.addEventListener('click',() => {
       picked[track].splice(index,1);
       renderMergeTracks();
+      if (editing && pairEditor.open) $('pair-edit-choice').focus();
     });
     caption.append(title,summary,remove);
-    if (picked[track].length > 1) {
+    const compact = make('button','pair-compact-edit');
+    compact.append(make('span','',recording.name));
+    compact.setAttribute('type','button');
+    compact.setAttribute('aria-label','Edit ' + track + ' clip ' + (index + 1) + ': ' + recording.name);
+    if (editing && picked[track].length > 1) {
+      for (const [step,arrow,position] of [[-1,'‹','earlier'],[1,'›','later']]) {
+        const move = make('button','quiet pair-reorder',arrow);
+        move.type = 'button';
+        move.disabled = index + step < 0 || index + step >= picked[track].length;
+        move.setAttribute('aria-label','Move clip ' + position);
+        move.addEventListener('click',() => {
+          reorderPairClip(track,index,index + step);
+          $('pair-edit-choice').focus();
+        });
+        caption.append(move);
+      }
+    } else if (!editing && picked[track].length > 1) {
       const grip = make('button','quiet pair-reorder','⠿');
       grip.dataset.pairReorder = track + '-' + index;
       grip.setAttribute('type','button');
       grip.setAttribute('aria-label','Reorder ' + track + ' clip ' + (index + 1) + ': ' + recording.name);
       grip.title = 'Drag left or right, or use the arrow keys';
       caption.append(grip);
-      bindPairReorder(bar,grip,track,index,recording.name);
+      bindPairReorder(bar,grip,compact,track,index,recording.name);
+    } else if (!editing) {
+      compact.addEventListener('click',() => openPairEditor(clip));
     }
     bar.append(caption,strip);
+    if (!editing) bar.append(compact);
 
     let draft = {start:clip.start,end:clip.end};
-    let drag;
+    let drag, artworkTimer;
     const handles = new Map();
     const rangeFor = edge => edge === 'in' ? [bounds.start,Math.max(bounds.start,draft.end - minimum)] : [Math.min(bounds.end,draft.start + minimum),bounds.end];
     const keyFor = edge => edge === 'in' ? 'start' : 'end';
     function paintTrim() {
+      if (track === 'video') {
+        for (const image of artwork.children[0]?.children ?? []) {
+          const time = Number(image.dataset.frameTime);
+          image.hidden = time < draft.start || time >= draft.end;
+        }
+      }
       summary.textContent = clipRange(clip,draft) + ' · ' + clipTime(duration(draft));
+      summary.title = summary.textContent;
+      compact.title = recording.name + ' · ' + clipTime(duration(draft));
       for (const [edge,handle] of handles) {
         const relative = draft[keyFor(edge)] - bounds.start;
         const [min,max] = rangeFor(edge).map(value => Math.round((value - bounds.start) * 1000) / 1000);
@@ -1666,6 +1852,13 @@
       if (clip.start === draft.start && clip.end === draft.end) return;
       clip.start = draft.start;
       clip.end = draft.end;
+      if (track === 'video') {
+        artwork.replaceChildren();
+        clearTimeout(artworkTimer);
+        artworkTimer = setTimeout(() => {
+          if (bar.isConnected) renderPairArtwork(artwork,clip,track,paintTrim);
+        },120);
+      }
       updateMergePreview();
       updatePairWidths();
       renderClipLibrary();
@@ -1723,7 +1916,7 @@
       });
     }
     strip.append(artwork);
-    renderPairArtwork(artwork,clip,track);
+    renderPairArtwork(artwork,clip,track,paintTrim);
     paintTrim();
     return bar;
   }
@@ -1734,24 +1927,64 @@
     if (alreadyQueued && !repeat) return;
     clips.push(alreadyQueued ? {...clip} : clip);
     renderMergeTracks();
-    const slot = one('[data-pair-slot="' + track + '"]');
-    slot.scrollLeft = slot.scrollWidth;
   }
+  const pairEditor = one('[data-dialog="pair-editor"]');
+  let editedPair;
+  function queuedClips() {
+    return ['audio','video'].flatMap(track => picked[track].map((clip,index) => ({track,clip,index})));
+  }
+  function renderPairEditor(clip) {
+    const entries = queuedClips();
+    if (!entries.length) {
+      pairEditor.close();
+      return;
+    }
+    const index = Math.max(0,entries.findIndex(entry => entry.clip === clip));
+    const choice = $('pair-edit-choice');
+    choice.replaceChildren(...entries.map(({track,clip,index},i) => {
+      const option = make('option','',(track === 'audio' ? 'Audio ' : 'Video ') + (index + 1) + ' · ' + sourceById(clip.source).name);
+      option.value = String(i);
+      return option;
+    }));
+    choice.value = String(index);
+    const {track,clip:selected,index:segment} = entries[index];
+    editedPair = selected;
+    $('pair-edit-content').replaceChildren(renderPairBar(track,selected,segment,true));
+  }
+  function openPairEditor(clip) {
+    if (pairEditor.open || !audition?.length) return;
+    pausePair();
+    renderPairEditor(clip);
+    pairEditor.showModal();
+    $('pair-edit-choice').focus();
+  }
+  $('pair-edit-open').addEventListener('click',() => openPairEditor());
+  $('pair-edit-choice').addEventListener('change',event => {
+    renderPairEditor(queuedClips()[Number(event.target.value)]?.clip);
+  });
+  pairEditor.addEventListener('close',() => {
+    editedPair = undefined;
+    $('pair-edit-content').replaceChildren();
+    renderMergeTracks();
+  });
   function renderMergeTracks() {
     updateMergePreview();
-    const scale = Math.max(picked.video[0] ? duration(picked.video[0].bounds) : 0,
-      picked.audio[0] ? duration(picked.audio[0].bounds) : 0);
-    renderPairTrack('audio',scale);
-    renderPairTrack('video',scale);
+    renderPairTrack('audio');
+    renderPairTrack('video');
     updatePairWidths();
     renderClipLibrary();
+    if (pairEditor.open) renderPairEditor(editedPair);
   }
   function updatePairWidths() {
+    const length = audition.length;
+    $('pair-ruler-row').hidden = !length;
+    $('pair-edit-open').hidden = !length;
+    $('pair-ruler').replaceChildren(...(length ? [0,.25,.5,.75,1].map(fraction =>
+      make('span','',clipTime(length * fraction,length >= 3600))) : []));
     for (const track of ['video','audio']) {
-      if (picked[track].length < 2) continue;
       const bars = one('[data-pair-slot="' + track + '"]').children;
       picked[track].forEach((clip,index) => {
-        bars[index].style.setProperty('--pair-segment-width',100 * duration(clip) / audition.length + '%');
+        bars[index].style.setProperty('--pair-segment-width',100 * duration(clip) / length + '%');
       });
     }
   }
@@ -2322,8 +2555,7 @@
       uploadTimer = undefined;
       recordings.unshift(...items);
       $('files').value = '';
-      $('search').value = '';
-      $('filter').value = 'all';
+      clearLibrarySearch();
       $('library-status').textContent = items.length + (items.length === 1 ? ' recording added' : ' recordings added') + ' to the demo library.';
       uploadDialog.close();
       renderLibrary();
@@ -2343,11 +2575,12 @@
       const id = nextSource++;
       nativeMedia.set(id,recording.url);
       items.push({id,asset:recording.token,name:recording.name,owner:'You',type:recording.kind,
-        length:recording.duration,size:asSize(recording.bytes),importedBytes:recording.bytes,format:recording.extension.toUpperCase() || recording.kind.toUpperCase()});
+        length:recording.duration,size:asSize(recording.bytes),importedBytes:recording.bytes,origin:recording.origin,
+        format:recording.extension.toUpperCase() || recording.kind.toUpperCase()});
     }
     recordings.unshift(...items);
     if (items.length && currentPage === 'library') renderLibrary();
-    return items.length;
+    return items;
   }
   const importButton = $('import-recordings');
   importButton.addEventListener('click',async () => {
@@ -2361,11 +2594,8 @@
     status.textContent = 'Choose audio or video files from your Mac…';
     try {
       const result = await nativeVisuals.pickRecordings();
-      if (result.recordings.length || result.already_imported) {
-        $('search').value = '';
-        $('filter').value = 'all';
-      }
-      const added = addImportedRecordings(result.recordings);
+      if (result.recordings.length || result.already_imported) clearLibrarySearch();
+      const {length:added} = addImportedRecordings(result.recordings);
       const message = added ? (added === 1 ? '1 recording imported.' : added + ' recordings imported.') :
         result.already_imported ? 'The selected files are already in the Library.' : '';
       status.textContent = [message,...result.skipped].filter(Boolean).join(' ');

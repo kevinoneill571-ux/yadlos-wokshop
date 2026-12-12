@@ -640,10 +640,13 @@ fn clip_name(name: &str, extension: &str) -> Result<String, String> {
     Ok(name.into())
 }
 
-fn clip_format(kind: &str) -> Result<(&'static str, &'static str, &'static str), String> {
-    match kind {
-        "audio" => Ok(("cut-audio", "m4a", "M4A audio")),
-        "video" => Ok(("cut-video", "mp4", "MP4 video")),
+fn clip_format(kind: &str, format: Option<&str>) -> Result<(&'static str, &'static str, &'static str), String> {
+    match (kind, format) {
+        ("audio", None | Some("m4a")) => Ok(("cut-audio", "m4a", "M4A audio")),
+        ("audio", Some("wav")) => Ok(("cut-audio", "wav", "WAV audio")),
+        ("video", None | Some("mp4")) => Ok(("cut-video", "mp4", "MP4 video")),
+        ("video", Some("mov")) => Ok(("cut-video", "mov", "QuickTime video")),
+        ("audio" | "video", Some(_)) => Err("Choose a supported format for this clip.".into()),
         _ => Err("Choose an audio or video recording.".into()),
     }
 }
@@ -676,7 +679,7 @@ fn write_clip(clip: &ExportClip, destination: PathBuf, helper: &Path, operation:
 #[tauri::command]
 pub async fn bandroom_cut_clip(clip: Clip, name: String, kind: String, window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<Recording, String> {
     workshop(&window)?;
-    let (operation, extension, _) = clip_format(&kind)?;
+    let (operation, extension, _) = clip_format(&kind, None)?;
     let name = clip_name(&name, extension)?;
     let directory = store.clip_directory().map_err(|error| error.to_string())?;
     let tools = tools(&app)?;
@@ -700,9 +703,17 @@ pub async fn bandroom_cut_clip(clip: Clip, name: String, kind: String, window: W
 }
 
 #[tauri::command]
-pub async fn bandroom_export_clip(clip: Clip, name: String, kind: String, window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<Option<String>, String> {
+pub async fn bandroom_export_clip(
+    clip: Clip,
+    name: String,
+    kind: String,
+    format: Option<String>,
+    window: WebviewWindow,
+    app: AppHandle,
+    store: State<'_, MediaStore>,
+) -> Result<Option<String>, String> {
     workshop(&window)?;
-    let (operation, extension, label) = clip_format(&kind)?;
+    let (operation, extension, label) = clip_format(&kind, format.as_deref())?;
     let tools = tools(&app)?;
     let clip = clip.resolve(&store, &tools, &kind)?;
     let name = clip_name(&name, extension).unwrap_or_else(|_| "Clip".into());

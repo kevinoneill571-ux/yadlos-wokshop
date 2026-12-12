@@ -315,7 +315,7 @@ pub fn link_state(link: State<Link>) -> Frame {
 #[tauri::command]
 pub fn link_enable(on: bool, link: State<Link>) -> Result<Frame, String> {
     if on {
-        return Err("Yadlo’s Wokshop uses a local beat clock. Network sync is disabled.".into());
+        return Err("Yadlo’s Workshop uses a local beat clock. Network sync is disabled.".into());
     }
     Ok(link.frame())
 }

@@ -19,12 +19,14 @@ class Element {
     for (const [key,value] of Object.entries(attrs)) {
       if (key.startsWith('data-')) this.dataset[key.slice(5).replace(/-([a-z])/g, (_,letter) => letter.toUpperCase())] = value || '';
     }
-    this.style = {setProperty() {}};
+    this.style = {setProperty(name,value) { this[name] = value; }};
     this.classList = {add() {},toggle() {}};
     this.children = [];
     this.events = {};
     this.files = [];
   }
+  get isConnected() { return candidates(mock).includes(this); }
+  get clientWidth() { return this.className === 'pair-artwork' ? 420 : 0; }
   focus() {}
   play() { this.paused = false; return Promise.resolve(); }
   pause() { this.paused = true; }
@@ -53,8 +55,10 @@ mock.querySelectorAll = selector => {
 };
 mock.querySelector = selector => mock.querySelectorAll(selector)[0];
 const $ = name => mock.querySelector('[data-' + name + ']');
+const libraryFiles = type => mock.querySelector('[data-library-files="' + type + '"]');
+const libraryNames = type => libraryFiles(type).children.filter(item => item.tag === 'button')
+  .map(item => item.children[1].children[0].children[0].textContent);
 $('ratio-select').value = '16:9';
-$('filter').value = 'all';
 const documentEvents = {};
 const document = {getElementById: () => mock, createElement: tag => new Element(tag), createTextNode: text => text,
   addEventListener(event, callback) { documentEvents[event] = callback; }};
@@ -78,6 +82,10 @@ vm.runInNewContext(script,browser);
   assert.equal(mock.querySelector('[data-page="library"]').hidden,false);
   assert.equal(mock.querySelector('[data-page="studio"]').hidden,true);
   assert.equal($('count').textContent,'2 recordings');
+  assert.equal($('filter'),undefined);
+  assert.deepEqual(mock.querySelectorAll('[data-library-files]').map(group => group.dataset.libraryFiles),['audio','video']);
+  assert.deepEqual(libraryNames('audio'),['Rehearsal · Board Mix']);
+  assert.deepEqual(libraryNames('video'),['Rehearsal · Wide camera']);
   assert.equal($('library-size').textContent,'0 B imported');
   mock.querySelector('[data-view="studio"]').fire('click');
   const audioSources = mock.querySelector('[data-source-group="audio"]');
@@ -99,6 +107,27 @@ vm.runInNewContext(script,browser);
   assert.match(fs.readFileSync('workshop/band-room.fragment.html','utf8'),/<h3>Playhead<\/h3>\s*<button[^>]*data-source-play/);
   function selectionTimes() { return [$('in').value,$('out').value,$('source-position').value]; }
   const originalSelection = selectionTimes();
+  const toggleEntireFile = checked => {
+    $('entire-file').checked = checked;
+    $('entire-file').fire('change');
+  };
+  assert.equal($('entire-file').checked,false);
+  toggleEntireFile(true);
+  assert.equal($('in').value,'00:00:00');
+  assert.equal($('out').value,'05:00:00');
+  assert.equal($('source-scrub').min,0);
+  assert.equal($('source-scrub').max,18000);
+  assert.equal($('window-duration').textContent,'05:00:00 visible');
+  assert.equal($('in').disabled,true);
+  assert.equal($('out').disabled,true);
+  assert.equal($('grab').disabled,false);
+  $('source-strip').fire('click',{button:0,clientX:280});
+  assert.equal($('out').value,'05:00:00');
+  toggleEntireFile(false);
+  assert.deepEqual(selectionTimes(),originalSelection);
+  assert.equal($('window-duration').textContent,'01:00 visible');
+  assert.equal($('in').disabled,false);
+  assert.equal($('out').disabled,false);
   const pan = $('pan');
   const left = mock.querySelector('[data-pan-step="-1"]');
   const right = mock.querySelector('[data-pan-step="1"]');
@@ -521,9 +550,8 @@ vm.runInNewContext(script,browser);
   $('search').value = 'Sam';
   $('search').fire('input');
   assert.equal($('count').textContent,'1 recording');
-  $('filter').value = 'audio';
-  $('filter').fire('change');
-  assert.equal($('count').textContent,'1 recording');
+  assert.deepEqual(libraryNames('audio'),['Rehearsal · Board Mix']);
+  assert.deepEqual(libraryNames('video'),[]);
   $('import-recordings').fire('click');
   $('files').files = [{name:'Imported.wav',type:'audio/wav',size:1500000000}];
   $('files').fire('change');
@@ -531,17 +559,26 @@ vm.runInNewContext(script,browser);
   await new Promise(resolve => setTimeout(resolve,650));
   assert.equal($('count').textContent,'3 recordings');
   assert.equal($('library-size').textContent,'1.5 GB imported');
-  $('filter').value = 'video';
-  $('filter').fire('change');
+  assert.deepEqual(libraryNames('audio'),['Imported.wav','Rehearsal · Board Mix']);
+  assert.deepEqual(libraryNames('video'),['Rehearsal · Wide camera']);
+  $('search').value = 'Wide camera';
+  $('search').fire('input');
   assert.equal($('count').textContent,'1 recording');
   assert.equal($('library-size').textContent,'1.5 GB imported');
-  $('library').children[0].fire('click');
+  assert.deepEqual(libraryNames('audio'),[]);
+  libraryFiles('video').children[0].fire('click');
   assert.equal($('viewfinder').dataset.shot,'1');
   mock.children = createTags();
   let saveCanceled = false;
   let sourcePickerResult = null;
   const requests = [];
+  const individualExports = [];
+  let cancelClipExport = false;
+  const digMessages = [];
+  const digWindow = {postMessage:message => digMessages.push(message)};
+  let onDigMessage, studioCut;
   const gradedFrames = [];
+  const thumbnailRequests = [];
   const exportDraws = [];
   const colorRenderer = {
     createRenderer: canvas => (media,settings) => {
@@ -566,7 +603,26 @@ vm.runInNewContext(script,browser);
   const native = {
     update() {}, audio() {},
     pickEffectsVideo: async () => sourcePickerResult,
-    clipArtwork: async () => null,
+    openDig: async () => 'http://localhost:3010/',
+    async importDigClip(id,title) {
+      assert.equal(id,'sample-section');
+      return {name:title + '.wav',url:'http://localhost/dig.wav',token:'dig-source',duration:48.5,kind:'audio',extension:'wav',bytes:2048};
+    },
+    async exportClip(selection,name,kind,format) {
+      individualExports.push({selection:{...selection},name,kind,format});
+      assert.equal($('clip-export-save').disabled,true);
+      return cancelClipExport ? null : '/exports/' + name + '.' + format;
+    },
+    async cutClip(selection,name,kind) {
+      studioCut = {selection:{...selection},name,kind};
+      return {name:name + '.m4a',url:'http://localhost/dig-trim.m4a',token:'dig-trim',duration:selection.end - selection.start,kind:'audio',extension:'m4a',bytes:1024};
+    },
+    async clipArtwork(clip,kind) {
+      if (kind !== 'video') return null;
+      thumbnailRequests.push({...clip});
+      const frames = Array.from({length:12},(_,i) => Buffer.from(clip.start + ':' + clip.end + ':' + i).toString('base64'));
+      return {frames};
+    },
     async recordPreview({prepare,paint,media,signal}) {
       assert.equal($('fx-color-settings').disabled,true);
       assert.equal(media,$('fx-dry-video'));
@@ -586,7 +642,12 @@ vm.runInNewContext(script,browser);
       };
     }
   };
-  vm.runInNewContext(script,{...browser,document:effectsDocument,WorkshopDryColor:colorRenderer,AbortController,YadloVisualFlow:{mount:() => native}});
+  vm.runInNewContext(script,{
+    ...browser,document:effectsDocument,WorkshopDryColor:colorRenderer,AbortController,
+    URL:Object.assign(class extends globalThis.URL {},URL),location:{origin:'tauri://localhost'},
+    addEventListener(type,callback) { if (type === 'message') onDigMessage = callback; },
+    YadloVisualFlow:{mount:() => native}
+  });
   const switchPage = page => mock.querySelector('[data-view="' + page + '"]').fire('click');
   const selectClip = id => mock.querySelector('[data-saved-clip="' + id + '"]').fire('click');
   switchPage('effects');
@@ -658,6 +719,52 @@ vm.runInNewContext(script,browser);
   switchPage('clips');
   selectClip(1);
   selectClip(2);
+  await new Promise(setImmediate);
+  const artworkTrack = mock.querySelector('[data-pair-slot="video"]');
+  const artworkAt = index => artworkTrack.children[index].children[1].children[3].children[0];
+  const trimKey = (index,handle,key) => pairHandle(artworkTrack,handle,index)
+    .fire('keydown',{key,shiftKey:true,preventDefault() {}});
+  assert.deepEqual(thumbnailRequests,[{token:'sample-video',start:24,end:54}]);
+  assert.equal(artworkAt(0).children.length,5);
+  const trimIn = pairHandle(artworkTrack,1);
+  trimIn.fire('pointerdown',{button:0,pointerId:101,clientX:100});
+  trimIn.fire('pointermove',{pointerId:101,clientX:300});
+  assert.ok(artworkAt(0).children.some(image => image.hidden));
+  assert.ok(artworkAt(0).children.some(image => !image.hidden));
+  assert.equal(thumbnailRequests.length,1);
+  trimIn.fire('lostpointercapture',{pointerId:101});
+  assert.ok(artworkAt(0).children.every(image => !image.hidden));
+  for (let i = 0; i < 10; i++) trimKey(0,1,'ArrowRight');
+  for (let i = 0; i < 5; i++) trimKey(0,2,'ArrowLeft');
+  await new Promise(resolve => setTimeout(resolve,170));
+  assert.deepEqual(thumbnailRequests.at(-1),{token:'sample-video',start:34,end:49});
+  assert.equal(thumbnailRequests.length,2);
+  assert.equal(artworkAt(0).children.length,5);
+  assert.ok(artworkAt(0).children.every(image => Buffer.from(image.src.split(',')[1],'base64').toString().startsWith('34:49:')));
+  assert.ok(artworkAt(0).children.every(image =>
+    !image.hidden && Number(image.dataset.frameTime) >= 34 && Number(image.dataset.frameTime) < 49));
+  dragIntoMerge(1,27);
+  await new Promise(setImmediate);
+  assert.equal(thumbnailRequests.length,2);
+  assert.equal(artworkTrack.children.length,2);
+  assert.ok(artworkTrack.children.every(bar => bar.style['--pair-segment-width'] === '50%'));
+  assert.equal(mock.querySelector('[data-pair-slot="audio"]').children[0].style['--pair-segment-width'],'100%');
+  assert.equal(artworkAt(1).children.length,5);
+  assert.equal($('pair-ruler').children.at(-1).textContent,'00:30');
+  const trackEditor = mock.querySelector('[data-dialog="pair-editor"]');
+  artworkTrack.children[1].children[2].fire('click',{detail:0});
+  assert.equal(trackEditor.open,true);
+  assert.equal($('pair-edit-choice').value,'2');
+  const expandedHandles = $('pair-edit-content').children[0].children[1].children;
+  expandedHandles[2].fire('keydown',{key:'ArrowLeft',shiftKey:true,preventDefault() {}});
+  assert.equal(artworkTrack.children[1].style['--pair-segment-width'],100 * 14 / 30 + '%');
+  assert.equal($('pair-ruler').children.at(-1).textContent,'00:30');
+  trackEditor.close();
+  assert.equal(trackEditor.open,false);
+  assert.equal(pairHandle(artworkTrack,2,1).attributes['aria-valuenow'],24);
+  removeFromMerge(artworkTrack,1);
+  trimKey(0,1,'Home');
+  trimKey(0,2,'End');
   switchPage('effects');
   assert.equal($('fx-dry-video').src,'http://localhost/local');
   switchPage('clips');
@@ -752,5 +859,101 @@ vm.runInNewContext(script,browser);
   assert.equal($('merge-status').textContent,'Save canceled.');
   switchPage('effects');
   assert.equal($('fx-dry-video').src,'http://localhost/saved');
-  console.log('Passed multi-clip track sequencing, empty Effects state, both merge handoffs, save cancellation, overlay import, dry color preview and export, wet/dry endpoints and intermediate blend, audio continuity, local overlay synchronization, Playhead heading and selection stability while panning, reduced drag sensitivity, one-second arrows, full-range track jumps, independent captured clips, merge drag-and-drop and click pairing, both preview tracks, merge single-press pause and double-press restart, audible preview transport, stop boundaries, double-Space replay from In and single-Space pause at the current position, Play from the current position, Space pause and resume, stop at Out, selection-bound scrubbing, independent panning, both drag handles, endpoint crossing bounds, preserved viewport, two-click selection and keyboard handle adjustment, selection-centered wheel zoom, selection-preserving scrollbar, five-hour zoom, exact trim fields, end-of-source bounds, audio waveform, video strip, trim, source-only Studio, library filters, and sample upload checks.');
+  switchPage('clips');
+  const initialAudioClips = mock.querySelector('[data-library-track="audio"]').children.length;
+  $('search').value = 'rehearsal';
+  $('dig-frame').contentWindow = digWindow;
+  switchPage('dig');
+  await new Promise(setImmediate);
+  const message = data => onDigMessage({source:digWindow,origin:'http://localhost:3010',data});
+  await message({type:'workshop:dig-ready'});
+  assert.equal($('dig-import-feedback').hidden,true);
+  await message({type:'workshop:dig-clip',id:'sample-section',title:'Dig take',approximate:true});
+  assert.equal(digMessages.at(-1).type,'workshop:dig-clip-result');
+  assert.equal(digMessages.at(-1).error,undefined);
+  assert.equal($('dig-import-feedback').hidden,false);
+  assert.match($('dig-import-status').textContent,/Added “Dig take\.wav” to File Library.*approximate trimming/);
+  switchPage('library');
+  assert.equal($('count').textContent,'3 recordings');
+  assert.equal($('library-size').textContent,'2 KB imported');
+  const title = libraryFiles('audio').children[0].children[1].children[0];
+  assert.equal(title.children[0].textContent,'Dig take.wav');
+  assert.equal(title.children[1].textContent,'Dig');
+
+  switchPage('clips');
+  const audioClips = mock.querySelector('[data-library-track="audio"]');
+  assert.equal(audioClips.children.length,initialAudioClips);
+  switchPage('dig');
+  $('dig-open-studio').fire('click');
+  assert.equal(mock.querySelector('[data-page="studio"]').hidden,false);
+  assert.equal($('frame-label').textContent,'Dig take.wav');
+  assert.equal($('studio-audio').src,'http://localhost/dig.wav');
+  assert.equal($('out').value,'00:48.5');
+  assert.equal($('source-media').children[0].children.length,160);
+  $('in').value = '00:05';
+  $('in').fire('change');
+  $('out').value = '00:13';
+  $('out').fire('change');
+  const nameDialog = mock.querySelector('[data-dialog="clip-name"]');
+  nameDialog.querySelector = () => new Element('button');
+  $('clip-name').select = () => {};
+  $('cut-clip').fire('click');
+  $('clip-name').value = 'Trimmed Dig take';
+  $('clip-name-form').fire('submit',{preventDefault() {}});
+  await new Promise(setImmediate);
+  assert.deepEqual(studioCut,{selection:{token:'dig-source',start:5,end:13},name:'Trimmed Dig take',kind:'audio'});
+  switchPage('clips');
+  assert.equal(audioClips.children.length,initialAudioClips + 1);
+  assert.equal(audioClips.children[0].children[1].children[0].textContent,'Trimmed Dig take');
+  assert.equal($('export-clip').disabled,false);
+  $('export-clip').fire('click');
+  const clipExportDialog = mock.querySelector('[data-dialog="clip-export"]');
+  const clipOptions = $('clip-export-choice').children;
+  assert.equal(clipExportDialog.open,true);
+  assert.deepEqual(clipOptions.map(group => group.label),['Audio clips','Video clips']);
+  assert.equal(clipOptions.flatMap(group => group.children).length,initialAudioClips + 2);
+  assert.ok(clipOptions[0].children[0].textContent.startsWith('Trimmed Dig take · '));
+  assert.deepEqual($('clip-export-format').children.map(option => option.value),['m4a','wav']);
+  $('clip-export-format').value = 'wav';
+  $('clip-export-form').fire('submit',{preventDefault() {}});
+  await new Promise(setImmediate);
+  assert.deepEqual(individualExports[0],{selection:{token:'dig-trim',start:0,end:8},name:'Trimmed Dig take',kind:'audio',format:'wav'});
+  assert.equal($('clip-export-status').textContent,'Saved /exports/Trimmed Dig take.wav');
+  assert.equal(clipExportDialog.open,true);
+  $('clip-export-choice').value = clipOptions[1].children[0].value;
+  $('clip-export-choice').fire('change');
+  assert.deepEqual($('clip-export-format').children.map(option => option.value),['mp4','mov']);
+  $('clip-export-format').value = 'mov';
+  cancelClipExport = true;
+  $('clip-export-form').fire('submit',{preventDefault() {}});
+  await new Promise(setImmediate);
+  assert.equal(individualExports[1].format,'mov');
+  assert.equal(individualExports[1].kind,'video');
+  assert.equal($('clip-export-status').textContent,'Export canceled.');
+  assert.equal($('clip-export-save').disabled,false);
+  clipExportDialog.close();
+  switchPage('library');
+  assert.equal($('count').textContent,'3 recordings');
+  assert.equal($('library-size').textContent,'2 KB imported');
+  switchPage('studio');
+  const studioAudioNames = mock.querySelector('[data-source-group="audio"]').children
+    .map(button => button.children[1].children[0].textContent);
+  assert.deepEqual(studioAudioNames,['Dig take.wav','Rehearsal · Board Mix']);
+  assert.equal($('frame-label').textContent,'Dig take.wav');
+  assert.equal($('entire-file').checked,false);
+  toggleEntireFile(true);
+  assert.equal($('out').value,'00:48.5');
+  $('grab').fire('click');
+  $('clip-name').value = 'Full Dig take';
+  $('clip-name-form').fire('submit',{preventDefault() {}});
+  await new Promise(setImmediate);
+  assert.deepEqual(studioCut,{selection:{token:'dig-source',start:0,end:48.5},name:'Full Dig take',kind:'audio'});
+  mock.querySelector('[data-source-group="video"]').children[0].fire('click');
+  assert.equal($('entire-file').checked,false);
+  assert.equal($('out').disabled,false);
+  toggleEntireFile(true);
+  assert.equal($('in').value,'00:00:00');
+  assert.equal($('out').value,'05:00:00');
+
+  console.log('Passed multi-clip track sequencing, trimmed video artwork, shared track fit and compact clip editing, empty Effects state, both merge handoffs, save cancellation, overlay import, dry color preview and export, wet/dry endpoints and intermediate blend, audio continuity, local overlay synchronization, Playhead heading and selection stability while panning, reduced drag sensitivity, one-second arrows, full-range track jumps, independent captured clips, merge drag-and-drop and click pairing, both preview tracks, merge single-press pause and double-press restart, audible preview transport, stop boundaries, double-Space replay from In and single-Space pause at the current position, Play from the current position, Space pause and resume, stop at Out, selection-bound scrubbing, independent panning, both drag handles, endpoint crossing bounds, preserved viewport, two-click selection and keyboard handle adjustment, selection-centered wheel zoom, selection-preserving scrollbar, five-hour zoom, exact trim fields, end-of-source bounds, audio waveform, video strip, trim, source-only Studio, entire-file selection and restore, Dig to File Library to Studio trimming, grouped File Library and search, individual Clip Library exports, and sample upload checks.');
 })().catch(error => {console.error(error); process.exitCode = 1;});

@@ -326,7 +326,7 @@ body.dropping.droppack::after { content: 'Drop your pack folder or ZIP to upload
 
 /* Match the adjacent action's size and Workshop's primary palette. */
 .grab .buttons [data-act="add-section"],
-.grab .buttons .workshop-clip { width: 174px; }
-.grab .buttons .workshop-clip { background: var(--rose); color: var(--on-accent); }
-.grab .buttons .workshop-clip:hover:not(:disabled) { background: var(--rose-hover); }
-.grab .buttons .workshop-clip:focus-visible { outline-color: var(--rose); }
+.grab .buttons .workshop-import { width: 174px; }
+.grab .buttons .workshop-import { background: var(--rose); color: var(--on-accent); }
+.grab .buttons .workshop-import:hover:not(:disabled) { background: var(--rose-hover); }
+.grab .buttons .workshop-import:focus-visible { outline-color: var(--rose); }

@@ -35,7 +35,7 @@ document.addEventListener('click', event => {
   notifyWorkshop({ type: 'workshop:dig-open-link', url: link.href });
 });
 
-function addToWorkshop(id, title) {
+function addToWorkshop(id, title, approximate) {
   return new Promise((resolve, reject) => {
     const finish = error => {
       clearTimeout(timer);
@@ -45,25 +45,23 @@ function addToWorkshop(id, title) {
     };
     const timer = setTimeout(() => finish('Workshop did not confirm the clip.'), 30_000);
     awaitingWorkshopClip = { id, finish };
-    notifyWorkshop({ type: 'workshop:dig-clip', id, title });
+    notifyWorkshop({ type: 'workshop:dig-clip', id, title, approximate });
   });
 }
 
-async function createWorkshopClip(item) {
+async function sendSectionToWorkshop(item) {
   if (workshopDig.busy) return;
   const title = item.album && item.album !== item.title ? item.album + ' — ' + item.title : item.title;
   workshopDig.busy = true;
   render();
-  toast('Creating audio clip…', 60_000);
   try {
     const { wav, approximate } = await renderSection(item, FORMATS.wav48);
     const answer = await fetch('api/workshop/clip', { method: 'POST', body: wav });
     const result = await answer.json();
-    if (!answer.ok || !result.ok) throw new Error(result.says || 'The audio clip could not be prepared.');
-    await addToWorkshop(result.id, title);
-    toast('Added “' + title + '” to Clip Library.' + (approximate ? ' This source required approximate trimming.' : ''), 6500);
+    if (!answer.ok || !result.ok) throw new Error(result.says || 'The audio section could not be prepared.');
+    await addToWorkshop(result.id, title, approximate);
   } catch (error) {
-    toast('Could not create the audio clip: ' + (error.message || String(error)), 6500);
+    toast('Could not send to File Library: ' + (error.message || String(error)), 6500);
   } finally {
     workshopDig.busy = false;
     render();

@@ -336,7 +336,8 @@ private func cutVideo(_ clip: Clip, output: URL) async throws {
             try await insert(clip, source: sound, destination: audio, limit: duration, preserveOffset: true)
         }
     }
-    try await writeVideo(composition, output: output, duration: duration, type: .mp4)
+    let type: AVFileType = output.pathExtension.lowercased() == "mov" ? .mov : .mp4
+    try await writeVideo(composition, output: output, duration: duration, type: type)
 }
 
 private func writeVideo(_ asset: AVAsset, output: URL, duration: CMTime, type: AVFileType, videoComposition: AVVideoComposition? = nil) async throws {
@@ -358,11 +359,55 @@ private func cutAudio(_ clip: Clip, output: URL) async throws {
         throw Failure("Could not create the audio clip.")
     }
     let duration = try await insert(clip, source: sound, destination: track, limit: clip.duration)
+    if output.pathExtension.lowercased() == "wav" {
+        try writeWave(composition, track: track, duration: duration, output: output)
+        return
+    }
     guard let exporter = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetAppleM4A),
           exporter.supportedFileTypes.contains(.m4a) else {
         throw Failure("The selection could not be encoded as M4A.")
     }
     try await write(exporter, output: output, duration: duration, fileType: .m4a)
+}
+
+private func writeWave(_ asset: AVAsset, track: AVAssetTrack, duration: CMTime, output: URL) throws {
+    let reader = try AVAssetReader(asset: asset)
+    reader.timeRange = CMTimeRange(start: .zero, duration: duration)
+    let pcm = AVAssetReaderTrackOutput(track: track, outputSettings: [
+        AVFormatIDKey: kAudioFormatLinearPCM,
+        AVLinearPCMBitDepthKey: 16,
+        AVLinearPCMIsFloatKey: false,
+        AVLinearPCMIsBigEndianKey: false,
+        AVLinearPCMIsNonInterleaved: false
+    ])
+    guard reader.canAdd(pcm) else { throw Failure("The audio could not be decoded for WAV export.") }
+    reader.add(pcm)
+    guard reader.startReading() else { throw reader.error ?? Failure("Could not start the WAV export.") }
+
+    var file: AVAudioFile?
+    var writtenBytes: UInt64 = 0
+    while let sample = pcm.copyNextSampleBuffer() {
+        guard let description = sample.formatDescription else { throw Failure("Could not read the decoded audio format.") }
+        let format = AVAudioFormat(cmAudioFormatDescription: description)
+        if file == nil {
+            file = try AVAudioFile(forWriting: output, settings: format.settings, commonFormat: .pcmFormatInt16, interleaved: true)
+        }
+        let frames = AVAudioFrameCount(CMSampleBufferGetNumSamples(sample))
+        guard let file, let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frames) else {
+            throw Failure("Could not prepare decoded audio for WAV export.")
+        }
+        writtenBytes += UInt64(frames) * UInt64(format.streamDescription.pointee.mBytesPerFrame)
+        guard writtenBytes < UInt64(UInt32.max) - 4096 else {
+            throw Failure("This clip exceeds the WAV file size limit. Choose M4A for this export.")
+        }
+        buffer.frameLength = frames
+        let status = CMSampleBufferCopyPCMDataIntoAudioBufferList(sample, at: 0, frameCount: Int32(frames), into: buffer.mutableAudioBufferList)
+        guard status == noErr else { throw Failure("Could not copy the decoded audio for WAV export.") }
+        try file.write(from: buffer)
+    }
+    guard reader.status == .completed, writtenBytes > 0 else {
+        throw reader.error ?? Failure("The WAV export did not complete.")
+    }
 }
 
 private func finalize(_ path: String, requested: String, output: URL) async throws {

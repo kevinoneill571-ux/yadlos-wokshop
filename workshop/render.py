@@ -41,7 +41,7 @@ desktop.write_text('''<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Yadlo's Wokshop</title>
+<title>Yadlo's Workshop</title>
 <style>
 :root{color-scheme:dark;background:#13102a}
 body{margin:0;padding:14px;box-sizing:border-box}

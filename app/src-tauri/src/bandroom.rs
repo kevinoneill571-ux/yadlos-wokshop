@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowB
 use tauri::ipc::{InvokeBody, Request, Response};
 
 pub const LABEL: &str = "band-room";
-pub const NAME: &str = "Yadlo's Wokshop";
+pub const NAME: &str = "Yadlo's Workshop";
 pub const AUDIO_LEASE: Duration = Duration::from_millis(350);
 const SAMPLE_COUNT: usize = engine::audio::FFT_SIZE;
 

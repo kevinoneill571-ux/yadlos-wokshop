@@ -1,6 +1,6 @@
-# Yadlo's Wokshop
+# Yadlo's Workshop
 
-Yadlo's Wokshop is an Apple Silicon macOS workspace for turning band recordings
+Yadlo's Workshop is an Apple Silicon macOS workspace for turning band recordings
 into shareable video. Open local recordings, select ranges in Studio, and pair a
 saved video clip with a saved audio clip in the Clip Library.
 
@@ -27,7 +27,7 @@ npm run workshop:build
 ```
 
 The last command writes an ad hoc signed app to
-`dist-workshop/Yadlo's Wokshop.app`. Open it and select any bundled preset from
+`dist-workshop/Yadlo's Workshop.app`. Open it and select any bundled preset from
 **Add Effects → Visual Flow controls** to try the live overlay.
 
 To publish a build to an existing local Desktop shortcut target, first build
@@ -36,7 +36,7 @@ publisher checks the signed bundle and switches the stable app link atomically.
 
 ## Upstream Visual Flow
 
-Yadlo's Wokshop uses the native player and renderer from the
+Yadlo's Workshop uses the native player and renderer from the
 [Visual Flow project](https://github.com/openflowfm/visuals). The upstream MIT
 license and bundled preset credits are included. The rest of this README
 describes the upstream player and its development tools.

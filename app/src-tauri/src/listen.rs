@@ -378,7 +378,7 @@ impl World for Mac {
         let (key, bundle) = match source {
             Some(SourceId::System) => ("tap:system".to_owned(), None),
             Some(SourceId::App { bundle }) => (format!("tap:{bundle}"), Some(bundle.clone())),
-            _ => return Err("Yadlo’s Wokshop uses clip audio or playback from this Mac. Microphones and audio interfaces are disabled.".into()),
+            _ => return Err("Yadlo’s Workshop uses clip audio or playback from this Mac. Microphones and audio interfaces are disabled.".into()),
         };
         connect::run(key, connect::TAP_DEADLINE, move |attempt| {
             attempt.stage("finding the audio source")?;
@@ -662,7 +662,7 @@ pub fn levels(app: State<App>) -> (f32, f32) {
 /// callers already use the World guard: direct low-level callers must be safe.
 fn physical_audio_allowed() -> Result<(), String> {
     if !SYSTEM_AUDIO_CAPTURE {
-        return Err("Yadlo’s Wokshop uses the audio from your recordings.".into());
+        return Err("Yadlo’s Workshop uses the audio from your recordings.".into());
     }
     if crate::dev::camera_capture_fixture() { Err("Audio acquisition is disabled for the headless Camera UI fixture".into()) } else { Ok(()) }
 }

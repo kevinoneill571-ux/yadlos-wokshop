@@ -12,7 +12,7 @@ WORKSHOP = Path(__file__).resolve().parent
 SOURCE = WORKSHOP.parent
 PROJECT = SOURCE / 'app/src-tauri'
 OUTPUT = SOURCE / 'dist-workshop'
-APP_NAME = "Yadlo's Wokshop.app"
+APP_NAME = "Yadlo's Workshop.app"
 BUNDLE = OUTPUT / APP_NAME
 
 
@@ -24,7 +24,7 @@ def release_id(bundle):
     contents = bundle / 'Contents'
     props = plistlib.loads((contents / 'Info.plist').read_bytes())
     if props.get('CFBundleIdentifier') != 'app.yadlo.wokshop':
-        raise ValueError('The staged app is not Yadlo’s Wokshop.')
+        raise ValueError('The staged app is not Yadlo’s Workshop.')
     digest = hashlib.sha256()
     for file in [
         contents / 'Info.plist',
@@ -105,8 +105,8 @@ def package():
         'CFBundleDevelopmentRegion': 'en',
         'CFBundleIdentifier': 'app.yadlo.wokshop',
         'CFBundleExecutable': exe.name,
-        'CFBundleName': "Yadlo's Wokshop",
-        'CFBundleDisplayName': "Yadlo's Wokshop",
+        'CFBundleName': "Yadlo's Workshop",
+        'CFBundleDisplayName': "Yadlo's Workshop",
         'CFBundlePackageType': 'APPL',
         'CFBundleVersion': '3',
         'CFBundleShortVersionString': '0.2.2',

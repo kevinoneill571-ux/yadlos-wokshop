@@ -309,7 +309,7 @@ function setSel(id, key, value) {
 
 function setView(f, start, end) {
   const d = durationOf(f) || 60;
-  let span = Math.max(0.05, Math.min(d, end - start));
+  const span = Math.min(d, Math.max(MIN_SECTION_SECONDS, end - start));
   start = Math.max(0, Math.min(d - span, start));
   state.view[f.id] = { start, end: start + span };
   redrawGrab(f);
@@ -586,7 +586,7 @@ function grabPanel(f) {
       <button class="secondary" data-act="export-one" data-id="${id}">Export section</button>
       ${f.local ? `<button class="secondary" data-act="add-whole" data-id="${id}">${state.crate.some((c) => c.findId === f.id && c.whole) ? '✓ Whole file in crate' : 'Add whole file'}</button>` : ''}
       <button class="primary" data-act="add-section" data-id="${id}">Add section to crate</button>
-      <button class="primary workshop-clip" data-act="workshop-section" data-id="${id}" ${workshopDig.busy ? 'disabled' : ''}>Create Audio Clip</button>
+      <button class="primary workshop-import" data-act="workshop-section" data-id="${id}" ${workshopDig.busy ? 'disabled' : ''}>${workshopDig.busy ? 'Sending…' : 'Send to File Library'}</button>
     </div>
   </div>`;
 }
@@ -908,7 +908,7 @@ app.addEventListener('click', (e) => {
     case 'grab': openGrab(id); break;
     case 'add-whole': toggleCrate(crateItemFrom(f, true)); if (state.crate.some((c) => c.findId === f.id && c.whole)) toast('✓ Added the whole file to your crate'); break;
     case 'add-section': addSection(crateItemFrom(f, false)); break;
-    case 'workshop-section': if (f && state.sel[f.id]) createWorkshopClip(crateItemFrom(f, false, true)); break;
+    case 'workshop-section': if (f && state.sel[f.id]) sendSectionToWorkshop(crateItemFrom(f, false, true)); break;
     case 'slicelab-section': if (f && state.sel[f.id]) openInSliceLab(crateItemFrom(f, false)); break;
     case 'live-section': sendToLive(crateItemFrom(f, false)); break;
     case 'live-whole': sendToLive(crateItemFrom(f, true)); break;
@@ -986,28 +986,28 @@ notifyWorkshop({ type: 'workshop:dig-ready' });
 // Send to Live (or Send to DAW) buttons appear.
 fetch('api/live').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.live) { state.live = true; state.host = j.host || 'live'; render(); } }).catch(() => {});
 
-// Scroll wheel on the trim waveform: scroll up/down to zoom in/out around the mouse,
-// scroll sideways (or hold Shift) to move along the record. Trackpad pinch zooms too.
+// Wheel zoom centers on the selected section. Horizontal scrolling and Shift pan.
 app.addEventListener('wheel', (e) => {
   const box = e.target.closest('.wavebox');
   if (!box) return;
   const canvas = box.querySelector('[data-wave]'), f = canvas && findById(canvas.dataset.wave);
-  const v = f && state.view[f.id];
-  if (!v) return;
+  const v = f && state.view[f.id], s = f && state.sel[f.id];
+  if (!v || !s) return;
   e.preventDefault();
-  const r = canvas.getBoundingClientRect();
-  const frac = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
   const span = v.end - v.start;
-  const unit = e.deltaMode === 1 ? 16 : 1; // some mice scroll in lines, not pixels
-  const sideways = e.shiftKey ? e.deltaY * unit : e.deltaX * unit;
-  if (Math.abs(sideways) > Math.abs(e.deltaY * unit) || e.shiftKey) {
-    const shift = sideways / r.width * span;
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 160 : 1;
+  const vertical = e.deltaY * unit;
+  const sideways = e.shiftKey ? vertical : e.deltaX * unit;
+  if (Math.abs(sideways) > Math.abs(vertical) || e.shiftKey) {
+    const shift = sideways / Math.max(1, canvas.getBoundingClientRect().width) * span;
     setView(f, v.start + shift, v.end + shift);
     return;
   }
-  const at = v.start + frac * span;                       // keep this spot under the mouse
-  const next = span * Math.exp(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0025));
-  setView(f, at - frac * next, at - frac * next + next);
+  if (!vertical) return;
+  const delta = Math.max(-320, Math.min(320, vertical));
+  const center = (s.start + s.end) / 2;
+  const next = Math.max(MIN_SECTION_SECONDS, span * Math.exp(delta * (e.ctrlKey ? 0.01 : 0.003)));
+  setView(f, center - next / 2, center + next / 2);
 }, { passive: false });
 
 // Space bar, like Ableton: press it to play from the start point (the start bar of the

@@ -196,7 +196,7 @@
         audio,
         recordPreview,
         cutClip: (clip,name,kind) => invoke('bandroom_cut_clip',{clip,name,kind}),
-        exportClip: (clip,name,kind) => invoke('bandroom_export_clip',{clip,name,kind}),
+        exportClip: (clip,name,kind,format) => invoke('bandroom_export_clip',{clip,name,kind,format}),
         pickRecordings: () => invoke('bandroom_pick_recordings'),
         pickEffectsVideo: () => invoke('bandroom_pick_effects_video'),
         openDig: () => invoke('bandroom_dig_open'),
