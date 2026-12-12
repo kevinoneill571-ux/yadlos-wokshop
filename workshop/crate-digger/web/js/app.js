@@ -339,11 +339,18 @@ function redrawGrab(f) {
     else if (inp) { inp.min = v.start; inp.max = v.end; }
   }
   const set = (attr, text) => { const el = q(attr); if (el) el.textContent = text; };
-  set('data-start-label', clockMs(s.start)); set('data-end-label', clockMs(s.end)); set('data-len-label', clockMs(s.end - s.start));
+  for (const point of ['start', 'end']) {
+    const field = q(`data-${point}-time`);
+    if (field && !field.dataset.editing) field.value = clockMs(s[point]);
+  }
+  set('data-len-label', clockMs(s.end - s.start));
   set('data-view-start', clockMs(v.start)); set('data-view-end', clockMs(v.end));
   if (state.playingId === f.id) set('data-playhead', clockMs(audio.currentTime));
 }
-function clockMs(t) { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(3).padStart(6, '0'); }
+function clockMs(t) {
+  const ms = Math.round(Math.max(0, t || 0) * 1000);
+  return Math.floor(ms / 60000) + ':' + ((ms % 60000) / 1000).toFixed(3).padStart(6, '0');
+}
 
 // Smooth playhead, and stop exactly at the end point (timeupdate alone is too coarse).
 function tick() {
@@ -549,6 +556,7 @@ function grabPanel(f) {
       <select data-act="track" data-id="${id}">${options}</select></label>` : '';
   const nudges = (which) => [['nudge-big-back', '«', '-0.1 s'], ['nudge-back', '‹', '-0.01 s'], ['nudge-fwd', '›', '+0.01 s'], ['nudge-big-fwd', '»', '+0.1 s']]
     .map(([act, sym, amt]) => `<button class="nudge" data-act="${act}" data-which="${which}" data-id="${id}" title="Move ${which} ${amt}" aria-label="Move ${which} ${amt}">${sym}</button>`).join('');
+  const timeField = (point, label) => `<input type="text" class="mono trim-time" data-trim-time="${point}" data-${point}-time="${id}" data-id="${id}" aria-label="${label} time" value="${clockMs(s[point])}">`;
   const zooms = [['all', 'Whole clip'], ['sel', 'Selection'], ['start', 'Start'], ['end', 'End'], ['out', '−'], ['in', '+']]
     .map(([how, label]) => `<button class="chip" data-act="zoom" data-how="${how}" data-id="${id}"${how === 'in' ? ' aria-label="Zoom in"' : how === 'out' ? ' aria-label="Zoom out"' : ''}>${label}</button>`).join('');
   return `<div class="grab">
@@ -568,9 +576,9 @@ function grabPanel(f) {
       <span class="mono small muted" data-view-end="${id}">${clockMs(v.end)}</span>
     </div>
     <div class="points">
-      <div class="point"><span class="plabel">Start</span><b class="mono" data-start-label="${id}">${clockMs(s.start)}</b>${nudges('start')}
+      <div class="point"><span class="plabel">Start</span>${timeField('start', 'Start')}${nudges('start')}
         <button class="chip" data-act="mark-start" data-id="${id}">Set to playhead</button></div>
-      <div class="point"><span class="plabel">End</span><b class="mono" data-end-label="${id}">${clockMs(s.end)}</b>${nudges('end')}
+      <div class="point"><span class="plabel">End</span>${timeField('end', 'End')}${nudges('end')}
         <button class="chip" data-act="mark-end" data-id="${id}">Set to playhead</button></div>
       <div class="point"><span class="plabel">Length</span><b class="mono" data-len-label="${id}">${clockMs(s.end - s.start)}</b>
         <span class="muted small">Playhead <span class="mono" data-playhead="${id}">0:00.000</span></span></div>
@@ -819,8 +827,50 @@ function requestThumb(id) {
     if (len && !len.textContent.trim()) len.textContent = clock(t.duration);
   });
 }
-// Rows open with Enter too (the space bar plays and stops, see below).
+function resetTrimTime(field) {
+  const selection = state.sel[field.dataset.id];
+  delete field.dataset.editing;
+  field.removeAttribute('aria-invalid');
+  if (selection) field.value = clockMs(selection[field.dataset.trimTime]);
+}
+
+app.addEventListener('focusin', (e) => {
+  if (e.target.dataset.trimTime) e.target.select();
+});
+app.addEventListener('focusout', (e) => {
+  if (e.target.dataset.trimTime) resetTrimTime(e.target);
+});
+
 app.addEventListener('keydown', (e) => {
+  const field = e.target;
+  const { id, trimTime: point } = field.dataset;
+  if (point) {
+    if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+    e.preventDefault();
+    if (e.key === 'Escape') {
+      resetTrimTime(field);
+      field.select();
+      return;
+    }
+    const f = findById(id), selection = state.sel[id];
+    if (!f || !selection) return;
+    const text = field.value.trim();
+    const value = text === clockMs(selection[point]) ? selection[point] : parseTime(text);
+    const duration = durationOf(f) || 60;
+    const valid = Number.isFinite(value) && value >= 0 && value <= duration && (
+      point === 'start' ? value <= selection.end - MIN_SECTION_SECONDS : value >= selection.start + MIN_SECTION_SECONDS
+    );
+    if (valid) {
+      setSel(id, point, value);
+      resetTrimTime(field);
+    } else {
+      field.dataset.editing = 'true';
+      field.setAttribute('aria-invalid', 'true');
+      toast('Enter a time within the recording and leave at least 0.05 seconds between Start and End.');
+    }
+    field.select();
+    return;
+  }
   if (e.key === 'Enter' && e.target.classList.contains('rowmain')) { e.preventDefault(); openGrab(e.target.dataset.id); }
 });
 // Take an unplayable result off the screen without redrawing everything (so a marker
@@ -868,6 +918,10 @@ app.addEventListener('submit', (e) => {
 });
 
 app.addEventListener('click', (e) => {
+  if (e.target.dataset.trimTime) {
+    e.target.select();
+    return;
+  }
   const playBtn = e.target.closest('[data-play]');
   if (playBtn) { togglePlay(playBtn.dataset.play); return; }
   // Clicking the waveform plays from that spot.
@@ -951,6 +1005,11 @@ app.addEventListener('click', (e) => {
 
 app.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.dataset.trimTime) {
+    t.dataset.editing = 'true';
+    t.removeAttribute('aria-invalid');
+    return;
+  }
   if (t.dataset.start) setSel(t.dataset.start, 'start', t.value);
   if (t.dataset.end) setSel(t.dataset.end, 'end', t.value);
   if (t.dataset.act === 'folder') state.folder = t.value;

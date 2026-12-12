@@ -10,6 +10,8 @@ options = argparse.ArgumentParser(description='Render the workshop webview.')
 options.add_argument('--check-fixtures', action='store_true')
 args = options.parse_args()
 fragment = (workshop / 'band-room.fragment.html').read_text()
+time_parser = (workshop / 'crate-digger/web/js/parse-time.js').read_text()
+fragment = fragment.replace('/* WORKSHOP_PARSE_TIME */', time_parser.rstrip())
 assets = {
     'PHOTO_ASSET': ('image/jpeg','rehearsal.jpg'),
     'BOARD_AUDIO_ASSET': ('audio/wav','board-preview.wav'),

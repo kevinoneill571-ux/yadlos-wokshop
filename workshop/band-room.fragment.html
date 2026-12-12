@@ -60,7 +60,6 @@
 #band-room .shot {background-color:var(--frame);background-image:var(--hero70);background-size:cover;background-position:center}
 #band-room [data-shot="2"] {background-size:auto 180%;background-position:65% 39%}
 #band-room [data-shot="3"] {background-size:auto 135%;background-position:24% 45%}
-#band-room .source-detail {padding:10px 12px;border-top:1px solid var(--line);display:grid;gap:3px}
 #band-room .source-tools {padding:9px 12px 12px;display:grid;gap:7px}
 #band-room .source-clip-summary {align-items:end}
 #band-room .source-clip-actions {display:grid;justify-items:end;gap:4px}
@@ -303,11 +302,6 @@
       <div class="source-list" data-sources>
         <section class="source-group"><h3>Audio files</h3><div data-source-group="audio"></div></section>
         <section class="source-group"><h3>Video files</h3><div data-source-group="video"></div></section>
-      </div>
-      <div class="source-detail" aria-live="polite">
-        <strong data-source-name></strong>
-        <span class="small mono" data-source-info></span>
-        <span class="small">Original retained · Editing preview</span>
       </div>
     </section>
     <section class="surface monitor" aria-label="Video preview">
@@ -610,17 +604,7 @@
   const windowLength = () => Math.min(windowSeconds,sourceLength());
   const clamp = (value,min,max) => Math.min(Math.max(value,min),max);
   const selectionPosition = () => clamp(sourceCursor,inPoint,outPoint);
-  function parseTime(value) {
-    let text = value.trim();
-    const compact = /^(\d{3,})(\.\d{1,3})?$/.exec(text);
-    if (compact) {
-      const [,digits,fraction = ''] = compact;
-      const hours = digits.slice(0,-4);
-      text = (hours ? hours + ':' : '') + digits.slice(-4,-2) + ':' + digits.slice(-2) + fraction;
-    }
-    if (!/^\d+(?::[0-5]\d){0,2}(?:\.\d{1,3})?$/.test(text)) return NaN;
-    return text.split(':').reduce((seconds,part) => seconds * 60 + Number(part),0);
-  }
+  /* WORKSHOP_PARSE_TIME */
   const refreshIcons = () => globalThis.lucide?.createIcons({attrs:{width:15,height:15}});
   const make = (tag,className,text) => {
     const node = document.createElement(tag);
@@ -821,8 +805,6 @@
   }
   function updateSourceSelection() {
     for (const row of all('[data-source]')) row.setAttribute('aria-pressed',String(Number(row.dataset.source) === sourceId));
-    $('source-name').textContent = source().name;
-    $('source-info').textContent = [source().origin || source().owner,source().format,source().size].join(' · ');
     renderSourceWindow();
   }
   function centerWindow(position) {
