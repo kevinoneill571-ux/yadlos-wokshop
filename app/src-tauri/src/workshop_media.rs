@@ -302,46 +302,86 @@ pub async fn bandroom_pick_recordings(window: WebviewWindow, app: AppHandle, sto
     let Some(paths) = app.dialog().file().set_parent(&window).set_title("Import Audio or Video File").blocking_pick_files() else {
         return Ok(Picked::default());
     };
+    let paths = paths.into_iter().map(|path| path.into_path().map_err(|error| error.to_string())).collect::<Result<Vec<_>, _>>()?;
     let store = store.inner().clone();
     let helper = tools(&app)?.join("WorkshopMerge");
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut imports = store.imports.lock().unwrap();
-        let address = store.preview_address().map_err(|e| e.to_string())?;
-        let mut picked = Picked::default();
-        for path in paths {
-            let path = path.into_path().map_err(|e| e.to_string())?;
-            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            let path = match fs::canonicalize(path) {
-                Ok(path) => path,
-                Err(error) => {
-                    picked.skipped.push(format!("{name}: {error}"));
-                    continue;
-                }
-            };
-            if imports.contains_key(&path) {
-                picked.already_imported += 1;
+    tauri::async_runtime::spawn_blocking(move || import_recordings(paths, &helper, &store)).await.map_err(|error| error.to_string())?
+}
+
+fn import_recordings(paths: Vec<PathBuf>, helper: &Path, store: &MediaStore) -> Result<Picked, String> {
+    let mut picked = Picked::default();
+    if paths.is_empty() {
+        return Ok(picked);
+    }
+    let mut imports = store.imports.lock().unwrap();
+    let address = store.preview_address().map_err(|error| error.to_string())?;
+    for path in paths {
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let path = match fs::canonicalize(path) {
+            Ok(path) => path,
+            Err(error) => {
+                picked.skipped.push(format!("{name}: {error}"));
                 continue;
             }
-            match register(path.clone(), address, &helper, &store) {
-                Ok(recording) => {
-                    imports.insert(path, recording.token.clone());
-                    picked.recordings.push(recording);
-                }
-                Err(error) => picked.skipped.push(format!("{name}: {error}")),
-            }
+        };
+        if imports.contains_key(&path) {
+            picked.already_imported += 1;
+            continue;
         }
-        Ok(picked)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+        match register(path.clone(), address, helper, store) {
+            Ok(recording) => {
+                imports.insert(path, recording.token.clone());
+                picked.recordings.push(recording);
+            }
+            Err(error) => picked.skipped.push(format!("{name}: {error}")),
+        }
+    }
+    Ok(picked)
+}
+
+fn test_media_path(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().app_config_dir().map(|dir| dir.join("workshop-test-media.json")).map_err(|error| error.to_string())
+}
+
+fn read_test_media(path: &Path) -> Result<Vec<PathBuf>, String> {
+    match fs::read(path) {
+        Ok(bytes) => {
+            let files = serde_json::from_slice::<Vec<PathBuf>>(&bytes).map_err(|error| format!("Could not read the saved test files: {error}"))?;
+            let directory = path.parent().ok_or("Could not locate the saved test files.")?;
+            Ok(files.into_iter().map(|file| directory.join(file)).collect())
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) => Err(format!("Could not open the saved test files: {error}")),
+    }
 }
 
 #[tauri::command]
-pub async fn bandroom_remove_recording(token: String, window: WebviewWindow, store: State<'_, MediaStore>) -> Result<(), String> {
+pub async fn bandroom_restore_recordings(window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<Picked, String> {
+    workshop(&window)?;
+    let manifest = test_media_path(&app)?;
+    let helper = tools(&app)?.join("WorkshopMerge");
+    let store = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || import_recordings(read_test_media(&manifest)?, &helper, &store))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn bandroom_remove_recording(token: String, window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>) -> Result<(), String> {
     workshop(&window)?;
     if let Some(source) = store.source(&token) {
         let mut imports = store.imports.lock().unwrap();
         if imports.get(&source.path) == Some(&token) {
+            let manifest = test_media_path(&app)?;
+            let mut remembered = read_test_media(&manifest)?;
+            let count = remembered.len();
+            remembered.retain(|path| *path != source.path && fs::canonicalize(path).ok().as_ref() != Some(&source.path));
+            if remembered.len() < count {
+                let pending = PendingOutput::new(manifest)?;
+                let update = pending.scratch.0.join("test-media.json");
+                fs::write(&update, serde_json::to_vec_pretty(&remembered).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
+                pending.save(&update)?;
+            }
             // Allow re-imports while keeping the old handle valid for in-flight work.
             imports.remove(&source.path);
         }
@@ -432,6 +472,47 @@ impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+#[derive(Serialize)]
+struct AutoCutRequest {
+    video: Vec<ExportClip>,
+    direction: String,
+    hints: Vec<f64>,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct AutoCutShot {
+    start: f64,
+    angle: String,
+}
+
+#[tauri::command]
+pub async fn bandroom_plan_auto_cut(
+    video: Vec<Clip>, direction: String, hints: Vec<f64>, window: WebviewWindow, app: AppHandle, store: State<'_, MediaStore>,
+) -> Result<Vec<AutoCutShot>, String> {
+    workshop(&window)?;
+    if video.len() != 3 || direction.trim().is_empty() || direction.chars().count() > 600 || hints.len() > 16 {
+        return Err("Choose three cameras and enter an editing direction of up to 600 characters.".into());
+    }
+    let tools = tools(&app)?;
+    let video = Clip::resolve_track(video, &store, &tools, "video")?;
+    let root = store.clip_directory().map_err(|error| error.to_string())?;
+    let helper = tools.join("WorkshopMerge");
+    tauri::async_runtime::spawn_blocking(move || {
+        let directory = root.join(format!("auto-cut-{}", token().map_err(|error| error.to_string())?));
+        fs::create_dir(&directory).map_err(|error| error.to_string())?;
+        let scratch = Scratch(directory);
+        let manifest = scratch.0.join("request.json");
+        let request = serde_json::to_vec(&AutoCutRequest { video, direction, hints }).map_err(|error| error.to_string())?;
+        fs::write(&manifest, request).map_err(|error| error.to_string())?;
+        let result = run(&helper, |command| {
+            command.arg("plan-auto-cut").arg(&manifest);
+        })?;
+        serde_json::from_slice(&result).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 fn fingerprint(path: &Path) -> io::Result<Option<(u64, u64, i64, i64, u64)>> {

@@ -8,6 +8,8 @@ import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
+from test_package import refresh_test_package
+
 WORKSHOP = Path(__file__).resolve().parent
 SOURCE = WORKSHOP.parent
 PROJECT = SOURCE / 'app/src-tauri'
@@ -126,6 +128,10 @@ def package():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Package the Apple Silicon desktop app.")
     parser.add_argument('--publish-to', type=Path, help='Atomically update a local shortcut target after packaging.')
+    parser.add_argument('--tester-to', type=Path, help='Save a folder to refresh with the tester ZIP after each Workshop package build.')
     args = parser.parse_args()
     package()
     print(publish(BUNDLE,args.publish_to.resolve()) if args.publish_to else BUNDLE)
+    tester_zip = refresh_test_package(BUNDLE, args.tester_to)
+    if tester_zip:
+        print(tester_zip)

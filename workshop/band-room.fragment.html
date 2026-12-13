@@ -266,6 +266,14 @@
 #band-room .dialog-body {display:grid;gap:12px;margin-top:10px}
 #band-room .dialog-body label {display:grid;gap:4px}
 #band-room [data-dialog="clip-export"] select {width:100%;min-width:0;text-overflow:ellipsis}
+#band-room [data-dialog="auto-cut"] {width:min(calc(100% - 36px),690px);max-height:calc(100% - 36px);overflow:auto}
+#band-room .auto-cut-sources {display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,25%);align-items:end;gap:8px}
+#band-room [data-dialog="auto-cut"] .auto-cut-sources label {display:grid;gap:4px;min-width:0}
+#band-room .auto-cut-sources select {width:100%;text-overflow:ellipsis}
+#band-room .auto-cut-sources input,#band-room [data-auto-cut-length] {width:100%;min-width:0;box-sizing:border-box}
+#band-room [data-dialog="auto-cut"] textarea {width:100%;box-sizing:border-box;resize:vertical;color:var(--ink);font:inherit}
+#band-room [data-auto-cut-preview] {width:100%;max-height:42vh;background:var(--frame)}
+#band-room .auto-cut-shots {display:grid;gap:5px;margin:0;padding:0;list-style:none}
 #band-room .clip-export-status {overflow-wrap:anywhere}
 #band-room .clip-export-status:empty {display:none}
 #band-room .name-field {min-height:36px;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--raised)}
@@ -373,7 +381,7 @@
   <p class="preview-status small" data-studio-status aria-live="polite"></p>
 </section>
 <section class="body" data-page="library" aria-label="File Library">
-  <div class="spread title"><h1>File Library</h1><button class="primary icontext" data-import-recordings><i data-lucide="upload" aria-hidden="true"></i> Import Audio or Video File</button></div>
+  <div class="spread title"><h1>File Library</h1><div class="cluster title-actions"><button type="button" data-auto-cut-open hidden>Auto-Cut Performance</button><button class="primary icontext" data-import-recordings><i data-lucide="upload" aria-hidden="true"></i> Import Audio or Video File</button></div></div>
   <div class="surface section-head spread"><h2>Audio and Video Files</h2><span class="small mono" data-library-size aria-live="polite">0 B imported</span></div>
   <div class="spread library-top"><input type="search" data-search aria-label="Search recordings" placeholder="Search recordings"><span class="small" data-count aria-live="polite"></span></div>
   <p class="preview-status small" data-library-status aria-live="polite"></p>
@@ -541,6 +549,43 @@
     <p class="small" data-clip-name-status role="status"></p>
     <div class="cluster"><button type="button" data-close>Cancel</button><button class="primary" type="submit" data-confirm-clip-name>Save to Library</button></div>
   </form>
+</dialog>
+<dialog data-dialog="auto-cut" aria-labelledby="auto-cut-title">
+  <div class="spread"><h2 id="auto-cut-title">Auto-Cut Performance</h2><button type="button" data-auto-cut-close>Close</button></div>
+  <div class="dialog-body">
+    <fieldset data-auto-cut-settings>
+      <legend>Sync and soundtrack</legend>
+      <p class="small">Enter the source time of the same musical moment on each recording. The draft starts at that moment.</p>
+      <div class="auto-cut-sources">
+        <label>Camera A <select data-auto-cut-camera></select></label>
+        <label>Start (s) <input type="number" min="0" step="0.001" value="0" data-auto-cut-start aria-label="Camera A start in seconds"></label>
+        <label>Camera B <select data-auto-cut-camera></select></label>
+        <label>Start (s) <input type="number" min="0" step="0.001" value="0" data-auto-cut-start aria-label="Camera B start in seconds"></label>
+        <label>Camera C <select data-auto-cut-camera></select></label>
+        <label>Start (s) <input type="number" min="0" step="0.001" value="0" data-auto-cut-start aria-label="Camera C start in seconds"></label>
+        <label>Soundtrack <select data-auto-cut-sound></select></label>
+        <label>Start (s) <input type="number" min="0" step="0.001" value="0" data-auto-cut-sound-start aria-label="Soundtrack start in seconds"></label>
+        <label>Draft length (6–60 s) <input type="number" min="6" max="60" step="0.01" value="30" data-auto-cut-length></label>
+      </div>
+    </fieldset>
+    <form class="dialog-body" data-auto-cut-ai-form aria-label="AI edit">
+      <label>Editing direction
+        <textarea class="name-field" data-auto-cut-direction rows="3" maxlength="600" required
+          placeholder="Open on the wide shot. Cut to the drums at 5 seconds and to the keys at 10."></textarea>
+      </label>
+      <p class="small">AI cuts run on your Mac with Apple Intelligence.</p>
+      <div class="cluster">
+        <button type="submit" class="primary" data-auto-cut-generate-ai>Generate AI Cut</button>
+        <button type="button" data-auto-cut-generate>Make Local Rough Cut</button>
+      </div>
+    </form>
+    <section class="dialog-body" data-auto-cut-edit hidden aria-label="Rough cut">
+      <ol class="auto-cut-shots" data-auto-cut-shots></ol>
+      <video data-auto-cut-preview controls playsinline preload="metadata" aria-label="Rough cut preview" hidden></video>
+      <div class="cluster"><button type="button" data-auto-cut-render>Render Preview</button><button type="button" class="primary" data-auto-cut-save>Save MP4…</button></div>
+    </section>
+    <p class="small" data-auto-cut-status role="status"></p>
+  </div>
 </dialog>
 <dialog data-dialog="upload" aria-labelledby="band-upload-title">
   <div class="spread"><h2 id="band-upload-title">Import Audio or Video File</h2><button class="quiet" data-close aria-label="Close import">✕</button></div>
@@ -2687,6 +2732,11 @@
     if (items.length && currentPage === 'library') renderLibrary();
     return items;
   }
+  if (nativeVisuals) globalThis.YadloAutoCut?.mount(room,nativeVisuals,fileLibraryRecordings,() => {
+    stop();
+    pausePair();
+    pauseEffects();
+  });
   const importButton = $('import-recordings');
   importButton.addEventListener('click',async () => {
     if (!nativeVisuals) {
@@ -2729,6 +2779,22 @@
   renderStudio();
   renderDesign();
   showPage('library');
+  if (nativeVisuals?.restoreRecordings) {
+    const autoCutButton = $('auto-cut-open');
+    const status = $('library-status');
+    autoCutButton.disabled = true;
+    importButton.disabled = true;
+    nativeVisuals.restoreRecordings().then(result => {
+      const {length:added} = addImportedRecordings(result.recordings);
+      const message = added ? 'Loaded ' + added + (added === 1 ? ' saved test recording.' : ' saved test recordings.') : '';
+      status.textContent = [message,...result.skipped].filter(Boolean).join(' ');
+    }).catch(error => {
+      status.textContent = error?.message || String(error);
+    }).finally(() => {
+      autoCutButton.disabled = false;
+      importButton.disabled = false;
+    });
+  }
   if (globalThis.Tweak) {
     const monitor = new Tweak({container:one('[aria-label="Video preview"]'),onChange:renderDesign});
     monitor.addSelect(preferences,'fit',{label:'Landscape framing',options:[{label:'Fill',value:'cover'},{label:'Fit',value:'contain'}]});

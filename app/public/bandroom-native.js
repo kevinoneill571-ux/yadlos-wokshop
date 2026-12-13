@@ -211,12 +211,14 @@
         cutClip: (clip,name,kind) => invoke('bandroom_cut_clip',{clip,name,kind}),
         exportClip: (clip,name,kind,format) => invoke('bandroom_export_clip',{clip,name,kind,format}),
         pickRecordings: () => invoke('bandroom_pick_recordings'),
+        restoreRecordings: () => invoke('bandroom_restore_recordings'),
         removeRecording: token => invoke('bandroom_remove_recording',{token}),
         pickEffectsVideo: () => invoke('bandroom_pick_effects_video'),
         openDig: () => invoke('bandroom_dig_open'),
         importDigClip: (id,title) => invoke('bandroom_dig_clip',{id,title}),
         openDigLink: url => invoke('bandroom_dig_open_link',{url}),
         clipArtwork: (clip,kind) => invoke('bandroom_clip_artwork',{clip,kind}),
+        planAutoCut: (video,direction,hints) => invoke('bandroom_plan_auto_cut',{video,direction,hints}),
         merge: (video,audio,format) => invoke('bandroom_merge',{video,audio,format}),
         mergeForEffects: (video,audio) => invoke('bandroom_merge_for_effects',{video,audio})
       };

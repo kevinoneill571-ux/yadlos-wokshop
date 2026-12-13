@@ -66,6 +66,7 @@ body{margin:0;padding:14px;box-sizing:border-box}
 </style>
 <script src="./bandroom-native.js"></script>
 <script src="./bandroom-color.js"></script>
+<script src="./bandroom-auto-cut.js"></script>
 </head>
 <body>
 ''' + fragment + '''
